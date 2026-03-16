@@ -255,6 +255,145 @@
     color: var(--primary);
 }
 
+.desktop-only {
+    display: block !important;
+}
+
+.mobile-only {
+    display: none !important;
+}
+
+.properties-list-container {
+    padding-bottom: 20px;
+}
+
+.mobile-property-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+    padding: 20px 0;
+}
+
+.mobile-prop-card {
+    background: white;
+    border-radius: 20px;
+    padding: 20px;
+    border: 1px solid var(--border-color);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
+    cursor: pointer;
+    transition: var(--transition);
+    margin-bottom: 8px;
+}
+
+.mobile-prop-card:active {
+    transform: scale(0.98);
+}
+
+.card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 16px;
+}
+
+.card-title-group {
+    display: flex;
+    gap: 12px;
+}
+
+.card-avatar {
+    width: 40px;
+    height: 40px;
+    background: #f1f8f7;
+    color: var(--primary);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.card-main-info {
+    display: flex;
+    flex-direction: column;
+}
+
+.card-prop-name {
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--text-main);
+}
+
+.card-manager {
+    font-size: 13px;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+.card-details {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 20px;
+    padding: 16px;
+    background: #f8fafc;
+    border-radius: 14px;
+}
+
+.card-detail-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-muted);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.card-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.status-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.card-btn {
+    padding: 10px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    border: 1px solid transparent;
+}
+
+.card-btn.approve {
+    background: #e6f7ef;
+    color: var(--success);
+}
+
+.card-btn.reject {
+    background: #fff1f2;
+    color: var(--error);
+}
+
+.card-view-btn {
+    width: 100%;
+    padding: 12px;
+    background: white;
+    border: 1.5px solid var(--border-color);
+    border-radius: 12px;
+    color: var(--primary);
+    font-weight: 800;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
 /* Modals */
 .modal-overlay {
     position: fixed;
@@ -270,18 +409,21 @@
     z-index: 2000;
 }
 
-.details-modal {
+ .details-modal {
     background: #ffffff;
-    width: 800px;
+    width: 700px;
     max-width: 90%;
-    border-radius: 32px;
+    max-height: 85vh;
+    display: flex;
+    flex-direction: column;
+    border-radius: 24px;
     overflow: hidden;
     box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
     animation: slideUp 0.4s ease-out;
 }
 
-.modal-header-modern {
-    padding: 32px;
+ .modal-header-modern {
+    padding: 20px 24px;
     background: #fafbfc;
     border-bottom: 1px solid var(--border-color);
     display: flex;
@@ -357,11 +499,13 @@
     color: var(--error);
 }
 
-.modal-body-modern {
-    padding: 32px;
+ .modal-body-modern {
+    padding: 24px;
     display: grid;
     grid-template-columns: 1.8fr 1.2fr;
-    gap: 32px;
+    gap: 24px;
+    overflow-y: auto;
+    flex: 1;
 }
 
 .modern-section-label {
@@ -500,8 +644,8 @@
     padding: 12px;
 }
 
-.premium-footer {
-    padding: 24px 32px;
+ .premium-footer {
+    padding: 16px 24px;
     background: #fafbfc;
     border-top: 1px solid var(--border-color);
     display: flex;
@@ -603,9 +747,17 @@
         font-size: 11px;
     }
 
+    .desktop-only {
+        display: none !important;
+    }
+
+    .mobile-only {
+        display: block !important;
+    }
+
     .properties-table-card {
         border-radius: 16px;
-        overflow-x: auto;
+        display: none;
     }
 
     .properties-table th {
@@ -860,10 +1012,13 @@
     }
 
     .details-modal {
-        width: 98%;
-        border-radius: 16px;
-        max-height: 90vh;
-        overflow-y: auto;
+        width: 95%;
+        border-radius: 20px;
+        height: 75vh;
+        max-height: 75vh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
     }
 
     .modal-header-modern {
@@ -891,9 +1046,10 @@
     }
 
     .modal-body-modern {
-        padding: 12px;
+        padding: 14px;
         grid-template-columns: 1fr;
-        gap: 16px;
+        gap: 12px;
+        overflow-y: auto;
     }
 
     .modern-section-label {

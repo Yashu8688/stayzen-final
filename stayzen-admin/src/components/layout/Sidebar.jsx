@@ -10,7 +10,8 @@ import {
     Users,
     Bell,
     Settings,
-    LogOut
+    LogOut,
+    X
 } from 'lucide-react';
 import './Sidebar.css';
 
@@ -29,33 +30,45 @@ const Sidebar = ({ isOpen, onClose }) => {
     ];
 
     return (
-        <aside className={`sidebar ${isOpen ? 'open' : ''}`}>
-            <nav className="sidebar-nav">
-                {menuItems.map((item, index) => (
-                    <NavLink
-                        key={index}
-                        to={item.path}
-                        className={({ isActive }) => (isActive ? 'nav-item active' : 'nav-item')}
-                        onClick={() => {
-                            if (window.innerWidth < 768) onClose();
-                        }}
-                    >
-                        <span className="nav-icon">{item.icon}</span>
-                        <span className="nav-title">{item.title}</span>
-                    </NavLink>
-                ))}
-            </nav>
+        <>
+            {isOpen && window.innerWidth < 768 && (
+                <div className="sidebar-overlay" onClick={onClose}></div>
+            )}
+            <aside className={`sidebar ${isOpen ? 'open' : ''}`}>
+                <div className="sidebar-mobile-header">
+                    <div className="sidebar-brand">StayZen Admin</div>
+                    <button className="sidebar-close-btn" onClick={onClose}>
+                        <X size={20} />
+                    </button>
+                </div>
+                
+                <nav className="sidebar-nav">
+                    {menuItems.map((item, index) => (
+                        <NavLink
+                            key={index}
+                            to={item.path}
+                            className={({ isActive }) => (isActive ? 'sidebar-item active' : 'sidebar-item')}
+                            onClick={() => {
+                                if (window.innerWidth < 768) onClose();
+                            }}
+                        >
+                            <span className="sidebar-icon">{item.icon}</span>
+                            <span className="sidebar-title">{item.title}</span>
+                        </NavLink>
+                    ))}
+                </nav>
 
-            <div className="sidebar-footer">
-                <div className="admin-profile-pill">
-                    <div className="admin-avatar">YA</div>
-                    <div className="admin-info">
-                        <span className="name">Yashwanth</span>
-                        <span className="role">Super Admin</span>
+                <div className="sidebar-footer">
+                    <div className="admin-profile-pill">
+                        <div className="admin-avatar">YA</div>
+                        <div className="admin-info">
+                            <span className="name">Yashwanth</span>
+                            <span className="role">Super Admin</span>
+                        </div>
                     </div>
                 </div>
-            </div>
-        </aside>
+            </aside>
+        </>
     );
 };
 

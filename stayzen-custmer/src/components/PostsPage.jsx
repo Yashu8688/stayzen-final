@@ -1,5 +1,5 @@
 import React from 'react';
-import { IoLocationOutline, IoBedOutline, IoWaterOutline, IoCreateOutline, IoTrashOutline, IoAddOutline, IoBusinessOutline, IoPeopleOutline, IoCallOutline, IoMailOutline, IoCloseOutline, IoExpandOutline, IoInformationCircleOutline, IoListOutline, IoShieldCheckmarkOutline, IoImageOutline } from 'react-icons/io5';
+import { IoLocationOutline, IoBedOutline, IoWaterOutline, IoCreateOutline, IoTrashOutline, IoAddOutline, IoBusinessOutline, IoPeopleOutline, IoCallOutline, IoMailOutline, IoCloseOutline, IoExpandOutline, IoInformationCircleOutline, IoListOutline, IoShieldCheckmarkOutline, IoImageOutline, IoRocketOutline, IoLocateOutline, IoMapOutline } from 'react-icons/io5';
 import './posts.css';
 import './properties.css';
 import { subscribeToPosts, deletePost, updatePost, uploadImage, compressImage } from '../services/dataService';
@@ -102,19 +102,19 @@ export default function PostsPage({ userId, setActiveTab }) {
             wifiAvailable: post.wifiAvailable || 'No',
             individualCooking: post.individualCooking || 'No',
             isProvidingAC: post.isProvidingAC || 'No',
-            state: post.state || '',
-            city: post.city || '',
-            colonyArea: post.colonyArea || '',
-            pincode: post.pincode || '',
-            googleMapsLink: post.googleMapsLink || '',
+            state: post.state || post.address?.state || '',
+            city: post.city || post.address?.city || '',
+            colonyArea: post.colonyArea || post.address?.area || '',
+            pincode: post.pincode || post.address?.pincode || '',
+            googleMapsLink: post.googleMapsLink || post.address?.googleMapsLink || '',
             advancePayment: post.advancePayment || '',
             rentType: post.rentType || 'Monthly',
             dailyRent: post.dailyRent || '',
             weeklyRent: post.weeklyRent || '',
             postDetails: post.postDetails || '',
             imageUrls: post.imageUrls || [],
-            bhkAllocations: (post.bhkAllocations || []).map(a => ({ ...a, advancePayment: a.advancePayment || post.advancePayment || '' })),
-            roomConfigurations: (post.roomConfigurations || []).map(c => ({ ...c, advancePayment: c.advancePayment || post.advancePayment || '' }))
+            bhkAllocations: (post.bhkAllocations || []).map(a => ({ ...a, images: [], imagePreviews: a.imageUrls ? [...a.imageUrls] : [], advancePayment: a.advancePayment || post.advancePayment || '' })),
+            roomConfigurations: (post.roomConfigurations || []).map(c => ({ ...c, images: [], imagePreviews: c.imageUrls ? [...c.imageUrls] : [], advancePayment: c.advancePayment || post.advancePayment || '' }))
         });
 
         // Initialize previews from existing image URLs if they exist in allocations
@@ -202,8 +202,9 @@ export default function PostsPage({ userId, setActiveTab }) {
     };
 
     const handleSaveEdit = async () => {
-        const isApartment = editForm.propertyType === 'Apartment';
-        const isPG = editForm.propertyType === 'PGs' || editForm.propertyType === 'PG' || editForm.propertyType.toUpperCase().includes('PG');
+        const propertyType = editForm.propertyType || '';
+        const isApartment = propertyType === 'Apartment';
+        const isPG = propertyType === 'PGs' || propertyType === 'PG' || propertyType.toUpperCase().includes('PG');
 
         if (isApartment) {
             if (editForm.bhkAllocations && editForm.bhkAllocations.some(a => !a.advancePayment)) {
@@ -254,9 +255,6 @@ export default function PostsPage({ userId, setActiveTab }) {
             );
 
             // 3. Process Per-Configuration Images
-            const isApartment = editForm.propertyType === 'Apartment';
-            const isPG = editForm.propertyType === 'PGs' || editForm.propertyType === 'PG';
-
             let finalBhkAllocations = [];
             if (isApartment && editForm.bhkAllocations) {
                 finalBhkAllocations = await Promise.all(editForm.bhkAllocations.map(async (alloc) => {
@@ -279,12 +277,11 @@ export default function PostsPage({ userId, setActiveTab }) {
                 }));
             }
 
-            // 4. Update the post with cleaned data (remove all File objects/previews)
+            // 4. Update the post with cleaned data (remove all non-serializable objects)
             const {
-                images,
-                imagePreviews,
-                bhkAllocations,
-                roomConfigurations,
+                images: _unused_imgs,
+                bhkAllocations: _unused_bhk,
+                roomConfigurations: _unused_conf,
                 ...cleanEditForm
             } = editForm;
 
@@ -410,12 +407,20 @@ export default function PostsPage({ userId, setActiveTab }) {
                 )}
             </div>
 
-            {/* Edit Post Modal (Using Publish Property Post Modal Structure) */}
+            {/* Edit Post Modal — Full Publish Style */}
             {isEditModalOpen && (
-                <div className="pp-modal-overlay">
-                    <div className="pp-modal-content" style={{ width: '700px', maxHeight: '75vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', marginBottom: '60px' }}>
-                        <div className="pp-modal-header">
-                            <h3>Edit Property Post</h3>
+                <div className="pp-modal-overlay" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1000, padding: '10px' }}>
+                    <div className="pp-modal-content" style={{ width: '700px', maxWidth: '100%', maxHeight: '80vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', position: 'relative', margin: 'auto' }}>
+                        <div className="pp-modal-header" style={{ position: 'sticky', top: 0, zIndex: 10, background: 'white' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                <div style={{ background: 'rgba(26,167,156,0.1)', padding: '8px', borderRadius: '10px', color: '#1aa79c' }}>
+                                    <IoRocketOutline size={22} />
+                                </div>
+                                <div>
+                                    <h3 style={{ margin: 0, fontSize: '18px' }}>Edit Property Post</h3>
+                                    <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#64748b' }}>{editForm.propertyName}</p>
+                                </div>
+                            </div>
                             <button className="pp-close-btn" onClick={() => setIsEditModalOpen(false)}>
                                 <IoCloseOutline size={24} color="#6b7280" />
                             </button>
@@ -431,32 +436,28 @@ export default function PostsPage({ userId, setActiveTab }) {
                             <div className="pp-form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
                                 <div className="pp-form-group">
                                     <label>Property Type</label>
-                                    <select name="propertyType" value={editForm.propertyType} onChange={handleEditInputChange} className="pp-form-select">
-                                        <option value="Apartment">Apartment</option>
-                                        <option value="PG">PGs</option>
-                                        <option value="Room">Room (Hotel)</option>
-                                    </select>
+                                    <input type="text" value={editForm.propertyType === 'PG' ? 'PGs' : editForm.propertyType} readOnly className="pp-form-input locked" />
                                 </div>
                                 <div className="pp-form-group">
                                     <label>{editForm.propertyType === 'Apartment' ? 'Property Manager Name' : (editForm.propertyType === 'Room' ? 'Hotel Manager Name' : 'PG Manager Name')}</label>
-                                    <input type="text" name="managerName" value={editForm.managerName} onChange={handleEditInputChange} className="pp-form-input" />
+                                    <input type="text" name="managerName" value={editForm.managerName} readOnly className="pp-form-input locked" />
                                 </div>
                             </div>
 
                             <div className="pp-form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
                                 <div className="pp-form-group">
                                     <label>{editForm.propertyType === 'Apartment' ? 'Apartment Name' : (editForm.propertyType === 'Room' ? 'Hotel Name' : 'PG Name')}</label>
-                                    <input type="text" name="propertyName" value={editForm.propertyName} onChange={handleEditInputChange} className="pp-form-input" />
+                                    <input type="text" name="propertyName" value={editForm.propertyName} readOnly className="pp-form-input locked" />
                                 </div>
                                 <div className="pp-form-group">
                                     <label>Contact Number</label>
-                                    <input type="text" name="contactNumber" value={editForm.contactNumber} onChange={handleEditInputChange} className="pp-form-input" />
+                                    <input type="text" name="contactNumber" value={editForm.contactNumber} readOnly className="pp-form-input locked" />
                                 </div>
                             </div>
 
                             <div className="pp-form-group">
                                 <label>Email Address</label>
-                                <input type="email" name="email" value={editForm.email} onChange={handleEditInputChange} className="pp-form-input" />
+                                <input type="email" name="email" value={editForm.email} readOnly className="pp-form-input locked" />
                             </div>
 
                             {/* Section 2: Specifications & Allocations */}
@@ -806,6 +807,54 @@ export default function PostsPage({ userId, setActiveTab }) {
                                 </div>
                             )}
 
+                            {/* Section 2.5: Property Location (Locked) */}
+                            <div className="pp-modal-section-title" style={{ marginTop: '20px' }}>
+                                <IoLocateOutline size={16} />
+                                Property Location
+                            </div>
+
+                            <div className="pp-form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+                                <div className="pp-form-group">
+                                    <label>State</label>
+                                    <input type="text" value={editForm.state} readOnly className="pp-form-input locked" />
+                                </div>
+                                <div className="pp-form-group">
+                                    <label>City</label>
+                                    <input type="text" value={editForm.city} readOnly className="pp-form-input locked" />
+                                </div>
+                            </div>
+
+                            <div className="pp-form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+                                <div className="pp-form-group">
+                                    <label>Colony or Area</label>
+                                    <input type="text" value={editForm.colonyArea} readOnly className="pp-form-input locked" />
+                                </div>
+                                <div className="pp-form-group">
+                                    <label>Pincode</label>
+                                    <input type="text" value={editForm.pincode} readOnly className="pp-form-input locked" />
+                                </div>
+                            </div>
+
+                                <div className="pp-form-group">
+                                    <label>Maps Location</label>
+                                    <div className="pp-location-search-wrapper" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                        <div style={{ border: '1px solid #e2e8f0', borderRadius: '10px', padding: '6px 10px', display: 'flex', alignItems: 'center', gap: '8px', background: '#f1f5f9' }}>
+                                            <input type="text" value={editForm.googleMapsLink || ''} readOnly style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent', fontSize: '14px', color: '#64748b', cursor: 'not-allowed' }} />
+                                        </div>
+                                        {editForm.googleMapsLink && (
+                                            <a 
+                                                href={editForm.googleMapsLink} 
+                                                target="_blank" 
+                                                rel="noopener noreferrer"
+                                                style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#1aa79c', fontSize: '12px', fontWeight: '600', textDecoration: 'none', alignSelf: 'flex-start', padding: '4px 8px', borderRadius: '6px', background: 'rgba(26,167,156,0.1)' }}
+                                            >
+                                                <IoMapOutline size={14} />
+                                                View on Google Maps
+                                            </a>
+                                        )}
+                                    </div>
+                                </div>
+
                             {/* Section 3: Amenities & Rules */}
                             <div className="pp-modal-section-title" style={{ marginTop: '20px' }}>
                                 <IoShieldCheckmarkOutline size={16} />
@@ -866,13 +915,6 @@ export default function PostsPage({ userId, setActiveTab }) {
                                 <div className="pp-form-group">
                                     <label>AC</label>
                                     <select name="isProvidingAC" value={editForm.isProvidingAC} onChange={handleEditInputChange} className="pp-form-select">
-                                        <option value="Yes">Yes</option>
-                                        <option value="No">No</option>
-                                    </select>
-                                </div>
-                                <div className="pp-form-group">
-                                    <label>Cooking</label>
-                                    <select name="individualCooking" value={editForm.individualCooking} onChange={handleEditInputChange} className="pp-form-select">
                                         <option value="Yes">Yes</option>
                                         <option value="No">No</option>
                                     </select>

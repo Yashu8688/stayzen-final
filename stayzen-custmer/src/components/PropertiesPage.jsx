@@ -124,13 +124,13 @@ export default function PropertiesPage({ userId }) {
         pgName: '',
         contactNumber: '',
         email: '',
-        pgType: 'Girls PG',
+        pgType: '',
         state: '',
         city: '',
         colonyArea: '',
         pincode: '',
         googleMapsLink: '',
-        isProvidingAC: 'No',
+        isProvidingAC: '',
         totalRooms: ''
     });
 
@@ -233,8 +233,8 @@ export default function PropertiesPage({ userId }) {
         weeklyRent: '',
         rentType: 'Monthly',
         postDetails: '',
-        roomConfigurations: [{ type: '1x Sharing', customType: '', count: '', rentType: 'Monthly', rentAmount: '', advancePayment: '', images: [], imagePreviews: [] }],
-        bhkAllocations: [{ bhkType: '1BHK', count: '', pricePerUnit: '', rentType: 'Monthly', advancePayment: '', images: [], imagePreviews: [] }]
+        roomConfigurations: [{ type: '1x Sharing', customType: '', count: '', vacancy: '', rentType: 'Monthly', rentAmount: '', advancePayment: '', images: [], imagePreviews: [] }],
+        bhkAllocations: [{ bhkType: '1BHK', count: '', vacancy: '', pricePerUnit: '', rentType: 'Monthly', advancePayment: '', images: [], imagePreviews: [] }]
     });
 
     const handlePublishInputChange = (e) => {
@@ -319,10 +319,11 @@ export default function PropertiesPage({ userId }) {
                 type: (features.roomType && features.roomType !== 'Not Specified' ? features.roomType : null) || property.roomType || '1x Sharing',
                 customType: '',
                 count: totalUnits || '',
+                vacancy: property.emptyUnits || '',
                 rentType: 'Monthly',
                 rentAmount: features.monthlyRent || (property.rent && property.rent !== '₹0' ? property.rent.replace('₹', '') : '') || ''
             }]).map(conf => ({ ...conf, images: conf.images || [], imagePreviews: conf.imagePreviews || [] })),
-            bhkAllocations: (property.bhkAllocations || [{ bhkType: '1BHK', count: '', pricePerUnit: '', rentType: 'Monthly' }]).map(alloc => ({ ...alloc, images: alloc.images || [], imagePreviews: alloc.imagePreviews || [] }))
+            bhkAllocations: (property.bhkAllocations || [{ bhkType: '1BHK', count: '', vacancy: '', pricePerUnit: '', rentType: 'Monthly' }]).map(alloc => ({ ...alloc, images: alloc.images || [], imagePreviews: alloc.imagePreviews || [] }))
         });
         setIsPublishModalOpen(true);
         setSelectedImages([]);
@@ -418,13 +419,13 @@ export default function PropertiesPage({ userId }) {
                 pgName: property.name || '',
                 contactNumber: property.contactNumber || '',
                 email: property.email || '',
-                pgType: property.features?.pgType || 'Girls PG',
+                pgType: property.features?.pgType || '',
                 state: property.address?.state || '',
                 city: property.address?.city || '',
                 colonyArea: property.address?.area || '',
                 pincode: property.address?.pincode || '',
                 googleMapsLink: property.googleMapsLink || '',
-                isProvidingAC: property.features?.ac || 'No',
+                isProvidingAC: property.features?.ac || '',
                 totalRooms: property.units || ''
             });
         }
@@ -453,6 +454,8 @@ export default function PropertiesPage({ userId }) {
                     googleMapsLink: details.googleMapsLink
                 },
                 pincode: details.pincode,
+                city: details.city,
+                state: details.state,
                 googleMapsLink: details.googleMapsLink,
                 features: isApt ? {
                     flatType: editingProperty?.features?.flatType || '1BHK',
@@ -1109,18 +1112,50 @@ export default function PropertiesPage({ userId }) {
                                                 />
                                             </div>
                                             <div className="pp-form-group">
-                                                <label>Lift Available</label>
+                                                <label>{propertyType === 'Apartment' ? 'Lift Available' : 'AC Available'} <span style={{ color: '#ef4444' }}>*</span></label>
                                                 <select
-                                                    name="liftAvailable"
-                                                    value={propertyType === 'Apartment' ? apartmentDetails.liftAvailable : pgDetails.liftAvailable}
+                                                    name={propertyType === 'Apartment' ? "liftAvailable" : "isProvidingAC"}
+                                                    value={propertyType === 'Apartment' ? apartmentDetails.liftAvailable : pgDetails.isProvidingAC}
                                                     onChange={handleInputChange}
                                                     className="pp-form-select"
                                                 >
+                                                    <option value="">Select Status</option>
                                                     <option value="Yes">Yes</option>
                                                     <option value="No">No</option>
                                                 </select>
                                             </div>
                                         </div>
+
+                                        {propertyType === 'PGs' && (
+                                            <div className="pp-form-grid" style={{ marginTop: '15px' }}>
+                                                <div className="pp-form-group">
+                                                    <label>PG TYPE <span style={{ color: '#ef4444' }}>*</span></label>
+                                                    <select
+                                                        name="pgType"
+                                                        value={pgDetails.pgType}
+                                                        onChange={handleInputChange}
+                                                        className="pp-form-select"
+                                                    >
+                                                        <option value="">Select PG Type</option>
+                                                        <option value="Boys PG">Boys PG</option>
+                                                        <option value="Girls PG">Girls PG</option>
+                                                        <option value="Co-Living">Co-Living</option>
+                                                    </select>
+                                                </div>
+                                                <div className="pp-form-group">
+                                                    <label>LIFT AVAILABLE</label>
+                                                    <select
+                                                        name="liftAvailable"
+                                                        value={pgDetails.liftAvailable || 'No'}
+                                                        onChange={handleInputChange}
+                                                        className="pp-form-select"
+                                                    >
+                                                        <option value="Yes">Yes</option>
+                                                        <option value="No">No</option>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                        )}
                                     </div>
                                 )}
 
@@ -1189,7 +1224,7 @@ export default function PropertiesPage({ userId }) {
             {
                 isPublishModalOpen && selectedProperty && (
                     <div className="pp-modal-overlay">
-                        <div className="pp-modal-content" style={{ width: '700px', maxWidth: '90vw' }}>
+                        <div className="pp-modal-content" style={{ width: '850px', maxWidth: '95vw' }}>
                             <div className="pp-modal-header">
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                                     <div style={{ background: 'var(--pp-primary-light)', padding: '8px', borderRadius: '10px', color: 'var(--pp-primary)' }}>
@@ -1448,24 +1483,9 @@ export default function PropertiesPage({ userId }) {
                                             </div>
 
                                             {publishDetails.bhkAllocations.map((alloc, idx) => {
-                                                const allocatedCount = publishDetails.bhkAllocations
-                                                    .filter((_, i) => i < idx)
-                                                    .reduce((sum, a) => sum + (parseInt(a.count) || 0), 0);
-                                                const remainingUnits = Math.max(0, (parseInt(publishDetails.totalUnits) || 0) - allocatedCount);
                                                 const rowInputRef = React.createRef();
-
                                                 return (
-                                                    <div key={idx} style={{ marginBottom: '20px' }}>
-                                                        <div style={{
-                                                            background: '#ffffff',
-                                                            padding: '16px',
-                                                            borderRadius: '10px',
-                                                            marginBottom: '8px',
-                                                            display: 'grid',
-                                                            gridTemplateColumns: '1.2fr 0.8fr 1fr 1fr 1fr auto',
-                                                            gap: '12px',
-                                                            alignItems: 'flex-start'
-                                                        }}>
+                                                    <div key={idx} className="pp-allocation-row">
                                                             <div>
                                                                 <label style={{ fontSize: '10px', color: '#64748b', textTransform: 'uppercase', fontWeight: '600', display: 'block', marginBottom: '6px' }}>BHK TYPE</label>
                                                                 <select
@@ -1487,7 +1507,7 @@ export default function PropertiesPage({ userId }) {
                                                                 </select>
                                                             </div>
                                                             <div>
-                                                                <label style={{ fontSize: '10px', color: '#64748b', textTransform: 'uppercase', fontWeight: '600', display: 'block', marginBottom: '6px' }}>COUNT (ROOMS)</label>
+                                                                <label style={{ fontSize: '10px', color: '#64748b', textTransform: 'uppercase', fontWeight: '600', display: 'block', marginBottom: '6px' }}>TOTAL UNITS</label>
                                                                 <input
                                                                     type="number"
                                                                     value={alloc.count}
@@ -1497,7 +1517,22 @@ export default function PropertiesPage({ userId }) {
                                                                         setPublishDetails(prev => ({ ...prev, bhkAllocations: newAllocs }));
                                                                     }}
                                                                     className="pp-form-input"
-                                                                    placeholder="Units"
+                                                                    placeholder="Total"
+                                                                    style={{ fontSize: '13px' }}
+                                                                />
+                                                            </div>
+                                                            <div>
+                                                                <label style={{ fontSize: '10px', color: '#64748b', textTransform: 'uppercase', fontWeight: '600', display: 'block', marginBottom: '6px' }}>VACANT</label>
+                                                                <input
+                                                                    type="number"
+                                                                    value={alloc.vacancy}
+                                                                    onChange={(e) => {
+                                                                        const newAllocs = [...publishDetails.bhkAllocations];
+                                                                        newAllocs[idx].vacancy = e.target.value;
+                                                                        setPublishDetails(prev => ({ ...prev, bhkAllocations: newAllocs }));
+                                                                    }}
+                                                                    className="pp-form-input"
+                                                                    placeholder="Vacant"
                                                                     style={{ fontSize: '13px' }}
                                                                 />
                                                             </div>
@@ -1549,79 +1584,73 @@ export default function PropertiesPage({ userId }) {
                                                                     style={{ fontSize: '13px' }}
                                                                 />
                                                             </div>
+                                                        <button
+                                                            type="button"
+                                                            className="pp-btn-danger"
+                                                            onClick={() => {
+                                                                setPublishDetails(prev => ({
+                                                                    ...prev,
+                                                                    bhkAllocations: prev.bhkAllocations.filter((_, i) => i !== idx)
+                                                                }));
+                                                            }}
+                                                        >
+                                                            <IoTrashOutline size={14} />
+                                                        </button>
+
+                                                    {/* Images for this BHK */}
+                                                    <div style={{ gridColumn: '1 / -1', background: '#f8fafc', padding: '12px', borderRadius: '8px', border: '1px dashed #cbd5e1', marginTop: '10px' }}>
+                                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+                                                            <span style={{ fontSize: '11px', fontWeight: '600', color: '#64748b' }}>IMAGES FOR {alloc.bhkType}</span>
                                                             <button
                                                                 type="button"
-                                                                className="pp-btn-danger"
-                                                                style={{ padding: '8px 10px', fontSize: '12px', height: 'auto', marginTop: '24px', background: '#fee2e2', color: '#dc2626', border: '1px solid #fecaca' }}
-                                                                onClick={() => {
-                                                                    setPublishDetails(prev => ({
-                                                                        ...prev,
-                                                                        bhkAllocations: prev.bhkAllocations.filter((_, i) => i !== idx)
-                                                                    }));
-                                                                }}
+                                                                onClick={() => rowInputRef.current?.click()}
+                                                                style={{ background: 'var(--pp-primary)', color: 'white', border: 'none', borderRadius: '4px', padding: '4px 8px', fontSize: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
                                                             >
-                                                                <IoTrashOutline size={14} />
+                                                                <IoImageOutline size={12} /> Add Images
                                                             </button>
+                                                            <input
+                                                                type="file"
+                                                                ref={rowInputRef}
+                                                                multiple
+                                                                accept="image/*"
+                                                                style={{ display: 'none' }}
+                                                                onChange={(e) => handleRowImageChange(e, 'bhk', idx)}
+                                                            />
                                                         </div>
 
-                                                        {/* Images for this BHK */}
-                                                        <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '8px', border: '1px dashed #cbd5e1' }}>
-                                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                                                                <span style={{ fontSize: '11px', fontWeight: '600', color: '#64748b' }}>IMAGES FOR {alloc.bhkType}</span>
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => rowInputRef.current?.click()}
-                                                                    style={{ background: 'var(--pp-primary)', color: 'white', border: 'none', borderRadius: '4px', padding: '4px 8px', fontSize: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
-                                                                >
-                                                                    <IoImageOutline size={12} /> Add Images
-                                                                </button>
-                                                                <input
-                                                                    type="file"
-                                                                    ref={rowInputRef}
-                                                                    multiple
-                                                                    accept="image/*"
-                                                                    style={{ display: 'none' }}
-                                                                    onChange={(e) => handleRowImageChange(e, 'bhk', idx)}
-                                                                />
-                                                            </div>
-
-                                                            <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '4px' }}>
-                                                                {alloc.imagePreviews?.map((url, imgIdx) => (
-                                                                    <div key={imgIdx} style={{ position: 'relative', flex: '0 0 60px', height: '60px', borderRadius: '6px', overflow: 'hidden', border: '1px solid #e2e8f0' }}>
-                                                                        <img src={url} alt="BHK" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                                                                        <button
-                                                                            type="button"
-                                                                            onClick={() => handleRemoveRowImage('bhk', idx, imgIdx)}
-                                                                            style={{ position: 'absolute', top: '2px', right: '2px', background: 'rgba(239, 68, 68, 0.8)', color: 'white', border: 'none', borderRadius: '2px', width: '16px', height: '16px', fontSize: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
-                                                                        >
-                                                                            <IoCloseOutline size={10} />
-                                                                        </button>
-                                                                    </div>
-                                                                ))}
-                                                                {(!alloc.imagePreviews || alloc.imagePreviews.length === 0) && (
-                                                                    <span style={{ fontSize: '11px', color: '#94a3b8', fontStyle: 'italic' }}>No images uploaded for this type</span>
-                                                                )}
-                                                            </div>
-                                                        </div>
-
-                                                        <div style={{
-                                                            background: '#f0fdf4',
-                                                            border: '1px solid #dcfce7',
-                                                            borderRadius: '8px',
-                                                            padding: '8px 12px',
-                                                            marginTop: '6px',
-                                                            fontSize: '11px',
-                                                            color: '#64748b',
-                                                            display: 'flex',
-                                                            alignItems: 'center',
-                                                            gap: '8px'
-                                                        }}>
-                                                            <span>Remaining Units:</span>
-                                                            <span style={{ fontWeight: '600', color: '#059669' }}>{remainingUnits}</span>
+                                                        <div style={{ display: 'flex', gap: '8px', overflowX: 'auto' }}>
+                                                            {alloc.imagePreviews?.map((url, imgIdx) => (
+                                                                <div key={imgIdx} style={{ position: 'relative', flex: '0 0 60px', height: '60px', borderRadius: '6px', overflow: 'hidden', border: '1px solid #e2e8f0' }}>
+                                                                    <img src={url} alt="BHK" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => handleRemoveRowImage('bhk', idx, imgIdx)}
+                                                                        style={{ position: 'absolute', top: '2px', right: '2px', background: 'rgba(239, 68, 68, 0.8)', color: 'white', border: 'none', borderRadius: '2px', width: '16px', height: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                                                                    >
+                                                                        <IoCloseOutline size={10} />
+                                                                    </button>
+                                                                </div>
+                                                            ))}
                                                         </div>
                                                     </div>
-                                                );
-                                            })}
+
+                                                    <div style={{
+                                                        background: '#f0fdf4',
+                                                        border: '1px solid #dcfce7',
+                                                        borderRadius: '8px',
+                                                        padding: '8px 12px',
+                                                        marginTop: '6px',
+                                                        fontSize: '11px',
+                                                        color: '#64748b',
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        gap: '8px'
+                                                    }}>
+                                                        <span>Units Allocated: {alloc.count || 0}</span>
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
 
                                             {publishDetails.bhkAllocations.length > 0 && (
                                                 <div style={{
@@ -1648,20 +1677,9 @@ export default function PropertiesPage({ userId }) {
                                                 </div>
                                             )}
                                         </div>
-
-                                        <div className="pp-form-grid">
-                                            <div className="pp-form-group">
-                                                <label>PAYMENT MODE <span style={{ color: '#ef4444' }}>*</span></label>
-                                                <select name="rentType" value={publishDetails.rentType} onChange={handlePublishInputChange} className="pp-form-select">
-                                                    <option value="Monthly">Monthly Rent</option>
-                                                    <option value="Weekly">Weekly Rent</option>
-                                                    <option value="Daywise">Daywise Rent</option>
-                                                </select>
-                                            </div>
-                                        </div>
                                     </div>
                                 ) : (
-                                    <div className="pp-form-grid">
+                                    <div className="pp-form-grid" style={{ gap: '20px' }}>
                                         <div className="pp-form-group">
                                             <label>PG TYPE <span style={{ color: '#ef4444' }}>*</span></label>
                                             <select name="unitType" value={publishDetails.unitType} onChange={handlePublishInputChange} className="pp-form-select">
@@ -1691,14 +1709,7 @@ export default function PropertiesPage({ userId }) {
                                             {publishDetails.roomConfigurations.map((conf, idx) => {
                                                 const rowInputRef = React.createRef();
                                                 return (
-                                                    <div key={idx} style={{
-                                                        background: '#ffffff',
-                                                        padding: '12px',
-                                                        borderRadius: '10px',
-                                                        marginBottom: '12px',
-                                                        border: '1px solid #e2e8f0'
-                                                    }}>
-                                                        <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 0.8fr 1fr 1fr auto', gap: '10px', alignItems: 'flex-start' }}>
+                                                    <div key={idx} className="pp-allocation-row">
                                                             <div>
                                                                 <label style={{ fontSize: '10px', color: '#64748b', marginBottom: '4px' }}>SHARING TYPE</label>
                                                                 <select
@@ -1758,7 +1769,21 @@ export default function PropertiesPage({ userId }) {
                                                                         setPublishDetails(prev => ({ ...prev, roomConfigurations: newConfs }));
                                                                     }}
                                                                     className="pp-form-input"
-                                                                    placeholder="Qty"
+                                                                    placeholder="Total"
+                                                                />
+                                                            </div>
+                                                            <div>
+                                                                <label style={{ fontSize: '10px', color: '#64748b', marginBottom: '4px' }}>VACANT</label>
+                                                                <input
+                                                                    type="number"
+                                                                    value={conf.vacancy}
+                                                                    onChange={(e) => {
+                                                                        const newConfs = [...publishDetails.roomConfigurations];
+                                                                        newConfs[idx].vacancy = e.target.value;
+                                                                        setPublishDetails(prev => ({ ...prev, roomConfigurations: newConfs }));
+                                                                    }}
+                                                                    className="pp-form-input"
+                                                                    placeholder="Vacant"
                                                                 />
                                                             </div>
                                                             <div>
@@ -1789,64 +1814,56 @@ export default function PropertiesPage({ userId }) {
                                                                     placeholder="Advance"
                                                                 />
                                                             </div>
-                                                            <div style={{ paddingTop: '20px' }}>
-                                                                {publishDetails.roomConfigurations.length > 1 && (
+                                                        <button
+                                                            type="button"
+                                                            className="pp-btn-danger"
+                                                            onClick={() => {
+                                                                const newConfs = publishDetails.roomConfigurations.filter((_, i) => i !== idx);
+                                                                setPublishDetails(prev => ({ ...prev, roomConfigurations: newConfs }));
+                                                            }}
+                                                        >
+                                                            <IoTrashOutline size={16} />
+                                                        </button>
+
+                                                    {/* Images for this PG sharing type */}
+                                                    <div style={{ gridColumn: '1 / -1', background: '#f8fafc', padding: '12px', borderRadius: '8px', border: '1px dashed #cbd5e1', marginTop: '12px' }}>
+                                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+                                                            <span style={{ fontSize: '11px', fontWeight: '600', color: '#64748b' }}>IMAGES FOR {conf.type === 'Custom' ? conf.customType : conf.type}</span>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => rowInputRef.current?.click()}
+                                                                style={{ background: 'var(--pp-primary)', color: 'white', border: 'none', borderRadius: '4px', padding: '4px 8px', fontSize: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+                                                            >
+                                                                <IoImageOutline size={12} /> Add Images
+                                                            </button>
+                                                            <input
+                                                                type="file"
+                                                                ref={rowInputRef}
+                                                                multiple
+                                                                accept="image/*"
+                                                                style={{ display: 'none' }}
+                                                                onChange={(e) => handleRowImageChange(e, 'pg', idx)}
+                                                            />
+                                                        </div>
+
+                                                        <div style={{ display: 'flex', gap: '8px', overflowX: 'auto' }}>
+                                                            {conf.imagePreviews?.map((url, imgIdx) => (
+                                                                <div key={imgIdx} style={{ position: 'relative', flex: '0 0 60px', height: '60px', borderRadius: '6px', overflow: 'hidden', border: '1px solid #e2e8f0' }}>
+                                                                    <img src={url} alt="PG Sharing" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                                                     <button
                                                                         type="button"
-                                                                        onClick={() => {
-                                                                            const newConfs = publishDetails.roomConfigurations.filter((_, i) => i !== idx);
-                                                                            setPublishDetails(prev => ({ ...prev, roomConfigurations: newConfs }));
-                                                                        }}
-                                                                        style={{ padding: '8px', background: '#fee2e2', border: 'none', borderRadius: '8px', color: '#ef4444', cursor: 'pointer' }}
+                                                                        onClick={() => handleRemoveRowImage('pg', idx, imgIdx)}
+                                                                        style={{ position: 'absolute', top: '2px', right: '2px', background: 'rgba(239, 68, 68, 0.8)', color: 'white', border: 'none', borderRadius: '2px', width: '16px', height: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
                                                                     >
-                                                                        <IoTrashOutline size={18} />
+                                                                        <IoCloseOutline size={10} />
                                                                     </button>
-                                                                )}
-                                                            </div>
-                                                        </div>
-
-                                                        {/* Images for this PG sharing type */}
-                                                        <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '8px', border: '1px dashed #cbd5e1', marginTop: '12px' }}>
-                                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                                                                <span style={{ fontSize: '11px', fontWeight: '600', color: '#64748b' }}>IMAGES FOR {conf.type === 'Custom' ? conf.customType : conf.type}</span>
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => rowInputRef.current?.click()}
-                                                                    style={{ background: 'var(--pp-primary)', color: 'white', border: 'none', borderRadius: '4px', padding: '4px 8px', fontSize: '11px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
-                                                                >
-                                                                    <IoImageOutline size={12} /> Add Images
-                                                                </button>
-                                                                <input
-                                                                    type="file"
-                                                                    ref={rowInputRef}
-                                                                    multiple
-                                                                    accept="image/*"
-                                                                    style={{ display: 'none' }}
-                                                                    onChange={(e) => handleRowImageChange(e, 'pg', idx)}
-                                                                />
-                                                            </div>
-
-                                                            <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '4px' }}>
-                                                                {conf.imagePreviews?.map((url, imgIdx) => (
-                                                                    <div key={imgIdx} style={{ position: 'relative', flex: '0 0 60px', height: '60px', borderRadius: '6px', overflow: 'hidden', border: '1px solid #e2e8f0' }}>
-                                                                        <img src={url} alt="PG Sharing" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                                                                        <button
-                                                                            type="button"
-                                                                            onClick={() => handleRemoveRowImage('pg', idx, imgIdx)}
-                                                                            style={{ position: 'absolute', top: '2px', right: '2px', background: 'rgba(239, 68, 68, 0.8)', color: 'white', border: 'none', borderRadius: '2px', width: '16px', height: '16px', fontSize: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
-                                                                        >
-                                                                            <IoCloseOutline size={10} />
-                                                                        </button>
-                                                                    </div>
-                                                                ))}
-                                                                {(!conf.imagePreviews || conf.imagePreviews.length === 0) && (
-                                                                    <span style={{ fontSize: '11px', color: '#94a3b8', fontStyle: 'italic' }}>No images uploaded for this type</span>
-                                                                )}
-                                                            </div>
+                                                                </div>
+                                                            ))}
                                                         </div>
                                                     </div>
-                                                );
-                                            })}
+                                                </div>
+                                            );
+                                        })}
                                             <div style={{ fontSize: '11px', color: '#64748b', marginTop: '4px', fontWeight: 'bold', textAlign: 'right' }}>
                                                 Total Configured Capacity: {publishDetails.roomConfigurations.reduce((acc, c) => acc + (Number(c.count) || 0), 0)} / {publishDetails.totalUnits || 0} Rooms
                                             </div>
@@ -1938,14 +1955,7 @@ export default function PropertiesPage({ userId }) {
                                 </div>
 
                                 {publishDetails.propertyType !== 'Apartment' && (
-                                    <div className="pp-form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '20px' }}>
-                                        <div className="pp-form-group">
-                                            <label>Cooking Allowed</label>
-                                            <select name="individualCooking" value={publishDetails.individualCooking} onChange={handlePublishInputChange} className="pp-form-select">
-                                                <option value="Yes">Yes</option>
-                                                <option value="No">No</option>
-                                            </select>
-                                        </div>
+                                    <div className="pp-form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
                                         <div className="pp-form-group">
                                             <label>AC Available</label>
                                             <select name="isProvidingAC" value={publishDetails.isProvidingAC} onChange={handlePublishInputChange} className="pp-form-select">
@@ -2308,21 +2318,55 @@ export default function PropertiesPage({ userId }) {
 
                                 <div>
                                     <h4 style={{ color: '#1aa79c', marginBottom: '10px' }}>Amenities & Features</h4>
-                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
+                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px', marginBottom: '20px' }}>
                                         {viewingProperty.type === 'Apartment' ? (
                                             <>
-                                                <p style={{ margin: '5px 0', fontSize: '15px' }}><strong>Flat Type:</strong> {viewingProperty.features?.flatType || 'N/A'}</p>
                                                 <p style={{ margin: '5px 0', fontSize: '15px' }}><strong>Lift:</strong> {viewingProperty.features?.lift || 'No'}</p>
                                                 <p style={{ margin: '5px 0', fontSize: '15px' }}><strong>Parking:</strong> {viewingProperty.features?.parking || 'No'}</p>
                                             </>
                                         ) : (
                                             <>
                                                 <p style={{ margin: '5px 0', fontSize: '15px' }}><strong>PG Type:</strong> {viewingProperty.features?.pgType || 'N/A'}</p>
-                                                <p style={{ margin: '5px 0', fontSize: '15px' }}><strong>Room Type:</strong> {viewingProperty.features?.roomType || 'N/A'}</p>
                                                 <p style={{ margin: '5px 0', fontSize: '15px' }}><strong>AC:</strong> {viewingProperty.features?.ac || 'No'}</p>
                                             </>
                                         )}
                                     </div>
+
+                                    {(viewingProperty.roomConfigurations?.length > 0 || viewingProperty.bhkAllocations?.length > 0) && (
+                                        <div style={{ background: '#f8fafc', padding: '15px', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                                            <h5 style={{ margin: '0 0 10px 0', fontSize: '14px', color: '#475569' }}>Occupancy Breakdown</h5>
+                                            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                                                <thead>
+                                                    <tr style={{ borderBottom: '1px solid #cbd5e1', textAlign: 'left' }}>
+                                                        <th style={{ padding: '6px 0' }}>Type</th>
+                                                        <th style={{ padding: '6px 0' }}>Total</th>
+                                                        <th style={{ padding: '6px 0' }}>Vacant</th>
+                                                        <th style={{ padding: '6px 0' }}>Rent</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {viewingProperty.type === 'Apartment' ? 
+                                                        viewingProperty.bhkAllocations?.map((b, i) => (
+                                                            <tr key={i} style={{ borderBottom: '1px solid #e2e8f0' }}>
+                                                                <td style={{ padding: '8px 0' }}>{b.bhkType}</td>
+                                                                <td style={{ padding: '8px 0' }}>{b.count}</td>
+                                                                <td style={{ padding: '8px 0', color: Number(b.vacancy) > 0 ? '#10b981' : '#ef4444' }}>{b.vacancy || 0}</td>
+                                                                <td style={{ padding: '8px 0' }}>₹{b.pricePerUnit}</td>
+                                                            </tr>
+                                                        )) : 
+                                                        viewingProperty.roomConfigurations?.map((r, i) => (
+                                                            <tr key={i} style={{ borderBottom: '1px solid #e2e8f0' }}>
+                                                                <td style={{ padding: '8px 0' }}>{r.type === 'Custom' ? r.customType : r.type}</td>
+                                                                <td style={{ padding: '8px 0' }}>{r.count}</td>
+                                                                <td style={{ padding: '8px 0', color: Number(r.vacancy) > 0 ? '#10b981' : '#ef4444' }}>{r.vacancy || 0}</td>
+                                                                <td style={{ padding: '8px 0' }}>₹{r.rentAmount}</td>
+                                                            </tr>
+                                                        ))
+                                                    }
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
 

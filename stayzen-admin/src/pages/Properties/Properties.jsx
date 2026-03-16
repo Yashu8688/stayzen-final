@@ -134,95 +134,151 @@ const Properties = () => {
                 </button>
             </div>
 
-            <div className="properties-table-card">
+            <div className="properties-list-container">
                 {loading ? (
                     <div className="loading-state">
                         <div className="spinner"></div>
                         <span>Syncing properties...</span>
                     </div>
                 ) : (
-                    <table className="properties-table">
-                        <thead>
-                            <tr>
-                                <th>Property Name</th>
-                                <th>Manager</th>
-                                <th>Type</th>
-                                <th>Rent / Units</th>
-                                <th>Location</th>
-                                <th>Date Filed</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
+                    <>
+                        {/* Desktop Table View */}
+                        <div className="properties-table-card desktop-only">
+                            <table className="properties-table">
+                                <thead>
+                                    <tr>
+                                        <th>Property Name</th>
+                                        <th>Manager</th>
+                                        <th>Type</th>
+                                        <th>Total Units</th>
+                                        <th>Location</th>
+                                        <th>Date Filed</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {filteredProperties.map(prop => (
+                                        <tr key={prop.id} className="property-row">
+                                            <td>
+                                                <div className="prop-name-cell">
+                                                    <div className="prop-avatar">
+                                                        <Building2 size={16} />
+                                                    </div>
+                                                    <span className="prop-name">{prop.name}</span>
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <span className="manager-name">{prop.manager}</span>
+                                            </td>
+                                            <td>
+                                                <span className="badge-type">{prop.type}</span>
+                                            </td>
+                                            <td>
+                                                <div className="rent-units">
+                                                    <div className="units-text">{prop.units} Units</div>
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <div className="location-cell">
+                                                    <MapPin size={12} className="loc-icon" />
+                                                    <span className="location-text">
+                                                        {prop.city || prop.address?.city || 'N/A'}
+                                                    </span>
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <span className="date-text">{prop.createdAt ? new Date(prop.createdAt).toLocaleDateString() : 'N/A'}</span>
+                                            </td>
+                                            <td>
+                                                <div className="action-btns">
+                                                    {prop.status !== 'Approved' && (
+                                                        <button
+                                                            className="action-icon-btn approve"
+                                                            title="Approve"
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                handleStatusUpdate(prop.id, 'Approved');
+                                                            }}
+                                                        >
+                                                            <Check size={16} />
+                                                        </button>
+                                                    )}
+                                                    {prop.status !== 'Rejected' && (
+                                                        <button
+                                                            className="action-icon-btn reject"
+                                                            title="Reject"
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                handleStatusUpdate(prop.id, 'Rejected');
+                                                            }}
+                                                        >
+                                                            <X size={16} />
+                                                        </button>
+                                                    )}
+                                                    <button className="view-details-btn" onClick={() => handleViewDetails(prop)}>
+                                                        <Eye size={16} />
+                                                        <span>View</span>
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        {/* Mobile Card View */}
+                        <div className="mobile-property-cards mobile-only">
                             {filteredProperties.map(prop => (
-                                <tr key={prop.id} className="property-row">
-                                    <td>
-                                        <div className="prop-name-cell">
-                                            <div className="prop-avatar">
-                                                <Building2 size={16} />
+                                <div key={prop.id} className="mobile-prop-card" onClick={() => handleViewDetails(prop)}>
+                                    <div className="card-top">
+                                        <div className="card-title-group">
+                                            <div className="card-avatar">
+                                                <Building2 size={18} />
                                             </div>
-                                            <span className="prop-name">{prop.name}</span>
+                                            <div className="card-main-info">
+                                                <span className="card-prop-name">{prop.name}</span>
+                                                <span className="card-manager">{prop.manager}</span>
+                                            </div>
                                         </div>
-                                    </td>
-                                    <td>
-                                        <span className="manager-name">{prop.manager}</span>
-                                    </td>
-                                    <td>
                                         <span className="badge-type">{prop.type}</span>
-                                    </td>
-                                    <td>
-                                        <div className="rent-units">
-                                            <div className="rent-text">₹{prop.rent}</div>
-                                            <div className="units-text">{prop.units} Units</div>
+                                    </div>
+                                    <div className="card-details">
+                                        <div className="card-detail-item">
+                                            <Layers size={14} />
+                                            <span>{prop.units} Units</span>
                                         </div>
-                                    </td>
-                                    <td>
-                                        <div className="location-cell">
-                                            <MapPin size={12} className="loc-icon" />
-                                            <span className="location-text">
-                                                {prop.city || prop.address?.city || 'N/A'}
-                                            </span>
+                                        <div className="card-detail-item">
+                                            <MapPin size={14} />
+                                            <span>{prop.city || 'N/A'}</span>
                                         </div>
-                                    </td>
-                                    <td>
-                                        <span className="date-text">{prop.createdAt ? new Date(prop.createdAt).toLocaleDateString() : 'N/A'}</span>
-                                    </td>
-                                    <td>
-                                        <div className="action-btns">
+                                        <div className="card-detail-item">
+                                            <Calendar size={14} />
+                                            <span>{prop.createdAt ? new Date(prop.createdAt).toLocaleDateString() : 'N/A'}</span>
+                                        </div>
+                                    </div>
+                                    <div className="card-actions">
+                                        <div className="status-actions">
                                             {prop.status !== 'Approved' && (
-                                                <button
-                                                    className="action-icon-btn approve"
-                                                    title="Approve"
-                                                    onClick={(e) => {
-                                                        e.stopPropagation();
-                                                        handleStatusUpdate(prop.id, 'Approved');
-                                                    }}
-                                                >
-                                                    <Check size={16} />
+                                                <button className="card-btn approve" onClick={(e) => { e.stopPropagation(); handleStatusUpdate(prop.id, 'Approved'); }}>
+                                                    Approve
                                                 </button>
                                             )}
                                             {prop.status !== 'Rejected' && (
-                                                <button
-                                                    className="action-icon-btn reject"
-                                                    title="Reject"
-                                                    onClick={(e) => {
-                                                        e.stopPropagation();
-                                                        handleStatusUpdate(prop.id, 'Rejected');
-                                                    }}
-                                                >
-                                                    <X size={16} />
+                                                <button className="card-btn reject" onClick={(e) => { e.stopPropagation(); handleStatusUpdate(prop.id, 'Rejected'); }}>
+                                                    Reject
                                                 </button>
                                             )}
-                                            <button className="view-details-btn" onClick={() => handleViewDetails(prop)}>
-                                                <Eye size={16} />
-                                                <span>View</span>
-                                            </button>
                                         </div>
-                                    </td>
-                                </tr>
+                                        <button className="card-view-btn">
+                                            <Eye size={16} />
+                                            View Details
+                                        </button>
+                                    </div>
+                                </div>
                             ))}
-                        </tbody>
-                    </table>
+                        </div>
+                    </>
                 )}
                 {!loading && filteredProperties.length === 0 && (
                     <div className="empty-state">
@@ -273,10 +329,6 @@ const Properties = () => {
                                             <label>PROPERTY TYPE</label>
                                             <p className="highlight-text">{selectedProperty.type}</p>
                                         </div>
-                                        <div className="modern-info-card">
-                                            <label>LISTING RENT</label>
-                                            <p className="bold-text">₹{selectedProperty.rent}</p>
-                                        </div>
                                     </div>
                                 </section>
 
@@ -288,10 +340,10 @@ const Properties = () => {
                                     <div className="map-hero-box">
                                         <div className="map-hero-text">
                                             <h4>Verified Property Address</h4>
-                                            <p>{selectedProperty.city}, {selectedProperty.state || ''}</p>
+                                            <p>{selectedProperty.colonyArea || selectedProperty.address?.area || ''}, {selectedProperty.city}, {selectedProperty.state || ''}</p>
                                         </div>
                                         <a
-                                            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(selectedProperty.name + ' ' + selectedProperty.city)}`}
+                                            href={selectedProperty.googleMapsLink || selectedProperty.address?.googleMapsLink || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(selectedProperty.name + ' ' + selectedProperty.city)}`}
                                             target="_blank"
                                             rel="noopener noreferrer"
                                             className="premium-map-btn"

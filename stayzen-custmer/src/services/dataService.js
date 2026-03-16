@@ -346,14 +346,32 @@ export const deleteRenter = async (renterId) => {
 export const addPost = async (postData) => {
     try {
         console.log("DEBUG: addPost called with data:", postData);
-        const docRef = await addDoc(collection(db, POSTS_COLLECTION), {
-            ...postData,
-            createdAt: new Date().toISOString()
-        });
-        console.log("DEBUG: addPost successful. DocId:", docRef.id);
-        return docRef.id;
+        
+        // Use a query to check if a post already exists for this propertyId
+        const q = query(collection(db, POSTS_COLLECTION), where("propertyId", "==", postData.propertyId));
+        const querySnapshot = await getDocs(q);
+        
+        if (!querySnapshot.empty) {
+            // Update the existing post
+            const existingPostId = querySnapshot.docs[0].id;
+            console.log("DEBUG: Existing post found. Updating Post ID:", existingPostId);
+            const postRef = doc(db, POSTS_COLLECTION, existingPostId);
+            await updateDoc(postRef, {
+                ...postData,
+                updatedAt: new Date().toISOString()
+            });
+            return existingPostId;
+        } else {
+            // Create a new post
+            const docRef = await addDoc(collection(db, POSTS_COLLECTION), {
+                ...postData,
+                createdAt: new Date().toISOString()
+            });
+            console.log("DEBUG: addPost successful. New DocId:", docRef.id);
+            return docRef.id;
+        }
     } catch (error) {
-        console.error("Error adding post: ", error);
+        console.error("Error adding/updating post: ", error);
         throw error;
     }
 };

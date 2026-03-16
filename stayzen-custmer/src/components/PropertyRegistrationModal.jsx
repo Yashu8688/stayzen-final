@@ -56,8 +56,8 @@ const PropertyRegistrationModal = ({ isOpen, onClose, onComplete, userId }) => {
         contactNumber: '',
         email: '',
         totalRooms: '',
-        pgType: 'Boys PG',
-        isProvidingAC: 'No',
+        pgType: '',
+        isProvidingAC: '',
         state: '',
         city: '',
         colonyArea: '',
@@ -83,6 +83,59 @@ const PropertyRegistrationModal = ({ isOpen, onClose, onComplete, userId }) => {
     const [isSearchingLocation, setIsSearchingLocation] = useState(false);
     const [searchResults, setSearchResults] = useState([]);
     const searchResultRef = useRef(null);
+
+    // Reset state when modal opens
+    useEffect(() => {
+        if (isOpen) {
+            setRegistrationStep(1);
+            setPropertyType('Apartment');
+            setErrorFields([]);
+            setApartmentDetails({
+                managerName: '',
+                apartmentName: '',
+                contactNumber: '',
+                email: '',
+                totalFlats: '',
+                liftAvailable: 'Yes',
+                parkingAvailable: 'Yes',
+                state: '',
+                city: '',
+                colonyArea: '',
+                pincode: '',
+                googleMapsLink: ''
+            });
+            setPgDetails({
+                managerName: '',
+                pgName: '',
+                contactNumber: '',
+                email: '',
+                totalRooms: '',
+                pgType: '',
+                isProvidingAC: '',
+                state: '',
+                city: '',
+                colonyArea: '',
+                pincode: '',
+                googleMapsLink: ''
+            });
+            setRoomDetails({
+                managerName: '',
+                roomName: '',
+                contactNumber: '',
+                email: '',
+                totalRooms: '',
+                state: '',
+                city: '',
+                colonyArea: '',
+                pincode: '',
+                googleMapsLink: ''
+            });
+            setMarkerPosition([17.3850, 78.4867]);
+            setMapCenter([17.3850, 78.4867]);
+            setIsSearchingLocation(false);
+            setSearchResults([]);
+        }
+    }, [isOpen]);
 
     const handleInputChange = (e) => {
         const { name, value } = e.target;
@@ -127,18 +180,13 @@ const PropertyRegistrationModal = ({ isOpen, onClose, onComplete, userId }) => {
 
     const handleSelectLocation = (item) => {
         const address = item.address || {};
-        const displayNameParts = item.display_name.split(', ');
-
+        
+        // Extract broader location for City
         const state = address.state || address.region || '';
-        const city = address.city || address.town || address.village || '';
-
-        const areaParts = displayNameParts.filter(part => {
-            const p = part.toLowerCase();
-            return p !== city.toLowerCase() && p !== state.toLowerCase() && p !== 'india';
-        });
-
-        let colonyArea = areaParts.length > 0 ? areaParts[0] : '';
-        if (colonyArea.toLowerCase() === city.toLowerCase()) colonyArea = '';
+        const city = address.city || address.state_district || address.town || address.municipality || '';
+        
+        // Extract specific location for Colony/Area
+        const colonyArea = address.suburb || address.neighbourhood || address.village || address.hamlet || address.road || '';
 
         const lat = item.lat || markerPosition[0];
         const lon = item.lon || markerPosition[1];
@@ -192,7 +240,11 @@ const PropertyRegistrationModal = ({ isOpen, onClose, onComplete, userId }) => {
 
             if (!details.managerName) errors.push("managerName");
             if (isApt && !details.apartmentName) errors.push("apartmentName");
-            if (propertyType === 'PGs' && !details.pgName) errors.push("pgName");
+            if (propertyType === 'PGs') {
+                if (!details.pgName) errors.push("pgName");
+                if (!details.pgType) errors.push("pgType");
+                if (!details.isProvidingAC) errors.push("isProvidingAC");
+            }
             if (isRoom && !details.roomName) errors.push("roomName");
             if (!details.contactNumber) errors.push("contactNumber");
             if (!details.email) errors.push("email");
@@ -237,6 +289,8 @@ const PropertyRegistrationModal = ({ isOpen, onClose, onComplete, userId }) => {
                 googleMapsLink: details.googleMapsLink
             },
             status: 'Processing', // Requires Admin Approval
+            city: details.city,
+            state: details.state,
             pincode: details.pincode,
             googleMapsLink: details.googleMapsLink,
             features: isApt ? {
@@ -396,10 +450,41 @@ const PropertyRegistrationModal = ({ isOpen, onClose, onComplete, userId }) => {
                                         onChange={handleInputChange}
                                         className={`pp-form-input ${errorFields.includes(propertyType === 'Apartment' ? 'totalFlats' : 'totalRooms') ? 'error' : ''}`}
                                         placeholder="e.g. 10"
-                                        style={{ width: '50%' }}
                                     />
                                 </div>
                             </div>
+
+                            {propertyType === 'PGs' && (
+                                <div className="pp-form-grid" style={{ marginTop: '15px' }}>
+                                    <div className="pp-form-group">
+                                        <label>PG TYPE <span style={{ color: '#ef4444' }}>*</span></label>
+                                        <select
+                                            name="pgType"
+                                            value={pgDetails.pgType}
+                                            onChange={handleInputChange}
+                                            className={`pp-form-select ${errorFields.includes('pgType') ? 'error' : ''}`}
+                                        >
+                                            <option value="">Select PG Type</option>
+                                            <option value="Boys PG">Boys PG</option>
+                                            <option value="Girls PG">Girls PG</option>
+                                            <option value="Co-Living">Co-Living</option>
+                                        </select>
+                                    </div>
+                                    <div className="pp-form-group">
+                                        <label>AC AVAILABLE <span style={{ color: '#ef4444' }}>*</span></label>
+                                        <select
+                                            name="isProvidingAC"
+                                            value={pgDetails.isProvidingAC}
+                                            onChange={handleInputChange}
+                                            className={`pp-form-select ${errorFields.includes('isProvidingAC') ? 'error' : ''}`}
+                                        >
+                                            <option value="">Select AC Status</option>
+                                            <option value="Yes">Yes</option>
+                                            <option value="No">No</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            )}
                         </div>
                     )}
 
@@ -448,6 +533,17 @@ const PropertyRegistrationModal = ({ isOpen, onClose, onComplete, userId }) => {
                                 </div>
                             </div>
                             <div className="pp-form-group" style={{ marginBottom: '20px' }}>
+                                <label>COLONY / AREA <span style={{ color: '#ef4444' }}>*</span></label>
+                                <input
+                                    type="text"
+                                    name="colonyArea"
+                                    value={propertyType === 'Apartment' ? apartmentDetails.colonyArea : (propertyType === 'PGs' ? pgDetails.colonyArea : roomDetails.colonyArea)}
+                                    onChange={handleInputChange}
+                                    className={`pp-form-input ${errorFields.includes('colonyArea') ? 'error' : ''}`}
+                                    placeholder="e.g. BTR Colony / Madhapur"
+                                />
+                            </div>
+                            <div className="pp-form-group" style={{ marginBottom: '20px' }}>
                                 <label>GOOGLE MAPS URL / SEARCH <span style={{ color: '#ef4444' }}>*</span></label>
                                 <div style={{ display: 'flex', gap: '10px' }}>
                                     <input
@@ -458,7 +554,7 @@ const PropertyRegistrationModal = ({ isOpen, onClose, onComplete, userId }) => {
                                         style={{ flex: 1 }}
                                     />
                                     <button type="button" onClick={handleCurrentLocation} className="pp-btn-outline" style={{ width: 'auto' }}>
-                                        <IoLocateOutline size={18} />
+                                        <IoLocateOutline size={18} className={isSearchingLocation ? 'pp-spin' : ''} />
                                     </button>
                                 </div>
                             </div>

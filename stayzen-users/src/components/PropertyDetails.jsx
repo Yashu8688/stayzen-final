@@ -5,7 +5,8 @@ import {
     MapPin, Star, Wifi, Coffee, Wind, Shield,
     ChevronLeft, ChevronRight, Users, User, Briefcase, Calendar,
     Phone, CheckCircle2, Sparkles, ArrowRight, Zap, Bell, X,
-    Home, Info, Contact, ShieldCheck, Heart, Share2, ArrowLeft, Layers, MessageSquare
+    Home, Info, Contact, ShieldCheck, Heart, Share2, ArrowLeft, Layers, MessageSquare,
+    Car, Droplets, ArrowUpDown
 } from 'lucide-react';
 import { getPropertyById, createBooking, notifyAdmin, toggleFavorite, subscribeToUserFavorites } from '../services/dataService';
 import { auth } from '../firebase';
@@ -70,7 +71,9 @@ const PropertyDetails = () => {
     if (!property) return null;
 
     const images = property.images || [];
-    const title = property.name || 'Premium Property';
+    const title = property.name 
+        ? property.name.toLowerCase().split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')
+        : 'Premium Property';
     const isRoom = property.type?.toLowerCase().includes('room') || property.propertyType === 'Room';
     let period = '';
     let displayRent = property.rent || 'Price on Request';
@@ -250,7 +253,11 @@ const PropertyDetails = () => {
                             <h1>{title}</h1>
                             <div className="loc-string">
                                 <MapPin size={18} />
-                                <span>{property.location}</span>
+                                <span>
+                                    {property.address 
+                                        ? `${property.address.area ? property.address.area + ', ' : ''}${property.address.city}${property.address.state ? ', ' + property.address.state : ''}`
+                                        : property.location}
+                                </span>
                             </div>
 
                             <div className="rating-row">
@@ -361,19 +368,19 @@ const PropertyDetails = () => {
                                     )}
                                     {property.parkingSpace === 'Yes' && (
                                         <div className="amenity-item">
-                                            <Briefcase size={20} />
+                                            <Car size={20} />
                                             <span>Parking Space</span>
                                         </div>
                                     )}
                                     {property.waterAvailability === 'Yes' && (
                                         <div className="amenity-item">
-                                            <Wind size={20} />
+                                            <Droplets size={20} />
                                             <span>Water Supply</span>
                                         </div>
                                     )}
                                     {property.liftAvailable === 'Yes' && (
                                         <div className="amenity-item">
-                                            <Layers size={20} />
+                                            <ArrowUpDown size={20} />
                                             <span>Lift Access</span>
                                         </div>
                                     )}
@@ -416,7 +423,7 @@ const PropertyDetails = () => {
                                 </div>
                                 <div className="policy-note">
                                     <CheckCircle2 size={18} className="text-pos" />
-                                    <span>Notice Period: 1 Month required before vacating</span>
+                                    <span>Notice Period: {property.noticePeriod || '1 Month'} required before vacating</span>
                                 </div>
                             </div>
                         </div>

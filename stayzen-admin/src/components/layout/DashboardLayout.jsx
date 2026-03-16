@@ -1,5 +1,5 @@
 import React from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import {
     Bell,
@@ -10,6 +10,9 @@ import {
     User,
     Settings,
     LayoutDashboard,
+    LayoutGrid,
+    Building2,
+    Users,
     Menu,
     X
 } from 'lucide-react';
@@ -20,6 +23,7 @@ import { collection, query, where, onSnapshot, updateDoc, doc } from 'firebase/f
 
 const DashboardLayout = ({ onLogout }) => {
     const location = useLocation();
+    const navigate = useNavigate();
     const [notifications, setNotifications] = React.useState([]);
     const [isNotifOpen, setIsNotifOpen] = React.useState(false);
     const [isUserMenuOpen, setIsUserMenuOpen] = React.useState(false);
@@ -169,13 +173,45 @@ const DashboardLayout = ({ onLogout }) => {
                         )}
                     </div>
                 </div>
-            </header>isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
-                <main className="page-content" onClick={() => window.innerWidth < 768 && setIsSidebarOpen(false)}
+            </header>
             <div className="main-container">
-                <Sidebar />
-                <main className="page-content">
+                <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
+                
+                <main className="page-content" onClick={() => window.innerWidth < 768 && setIsSidebarOpen(false)}>
                     <Outlet />
                 </main>
+
+                {/* Mobile Bottom Navigation */}
+                <nav className="mobile-bottom-nav">
+                    <button 
+                        className={`nav-item ${window.location.pathname === '/dashboard' ? 'active' : ''}`}
+                        onClick={() => navigate('/dashboard')}
+                    >
+                        <LayoutGrid size={22} />
+                        <span>Home</span>
+                    </button>
+                    <button 
+                        className={`nav-item ${window.location.pathname === '/properties' ? 'active' : ''}`}
+                        onClick={() => navigate('/properties')}
+                    >
+                        <Building2 size={22} />
+                        <span>Properties</span>
+                    </button>
+                    <button 
+                        className={`nav-item ${window.location.pathname === '/users' ? 'active' : ''}`}
+                        onClick={() => navigate('/users')}
+                    >
+                        <Users size={22} />
+                        <span>Users</span>
+                    </button>
+                    <button 
+                        className="nav-item"
+                        onClick={() => setIsSidebarOpen(true)}
+                    >
+                        <Settings size={22} />
+                        <span>More</span>
+                    </button>
+                </nav>
             </div>
         </div>
     );
