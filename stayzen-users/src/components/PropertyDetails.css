@@ -734,79 +734,139 @@
         border-radius: 12px;
     }
 
-    /* Modal Adjustments - Fixed Horizontal Gallery */
+}
+
+/* Fullscreen Lightbox - Global Styles */
+.pd-lightbox-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.95);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    z-index: 99999;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px;
+}
+
+.lb-close {
+    position: absolute;
+    top: 40px;
+    right: 40px;
+    background: rgba(255, 255, 255, 0.1);
+    border: none;
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    cursor: pointer;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    z-index: 100;
+}
+
+.lb-close:hover {
+    background: #ef4444;
+    transform: rotate(90deg) scale(1.1);
+}
+
+.lb-stage {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 40px;
+}
+
+.lb-nav {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.3s;
+}
+
+.lb-nav:hover {
+    background: white;
+    color: var(--secondary);
+    transform: scale(1.1);
+}
+
+.lb-img-container {
+    flex: 1;
+    height: 80vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    perspective: 1000px;
+}
+
+.lb-img-container img {
+    max-width: 90%;
+    max-height: 100%;
+    object-fit: contain;
+    border-radius: 20px;
+    box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5);
+}
+
+.lb-counter {
+    position: absolute;
+    bottom: 40px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(255, 255, 255, 0.1);
+    padding: 8px 16px;
+    border-radius: 99px;
+    color: white;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+@media (max-width: 768px) {
     .pd-lightbox-overlay {
-        position: fixed !important;
-        inset: 0 !important;
-        width: 100vw !important;
-        height: 100vh !important;
         padding: 0;
-        display: block;
-        background: #000000 !important;
-        z-index: 99999 !important;
     }
 
     .lb-close {
-        position: absolute !important;
-        top: 30px !important;
-        right: 20px !important;
-        left: auto !important;
-        width: 44px !important;
-        height: 44px !important;
-        background: rgba(255, 255, 255, 0.1) !important;
-        color: white !important;
-        border-radius: 50% !important;
-        z-index: 10000 !important;
+        top: 20px;
+        right: 20px;
+        width: 44px;
+        height: 44px;
     }
 
     .lb-stage {
-        display: flex !important;
-        flex-direction: row !important;
-        /* Force horizontal */
-        align-items: center !important;
-        justify-content: space-between !important;
-        height: 100vh !important;
-        width: 100vw !important;
-        padding: 0 10px !important;
-        gap: 0 !important;
+        gap: 0;
+        padding: 0 10px;
     }
 
     .lb-nav {
-        width: 50px !important;
-        height: 50px !important;
-        background: rgba(255, 255, 255, 0.05) !important;
-        border: none !important;
-        color: white !important;
-        display: flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-        z-index: 100 !important;
+        width: 44px;
+        height: 44px;
+        background: rgba(0, 0, 0, 0.2);
     }
 
     .lb-img-container {
-        flex: 1 !important;
-        height: auto !important;
-        display: flex !important;
-        align-items: center !important;
-        justify-content: center !important;
+        height: auto;
     }
 
     .lb-img-container img {
-        max-width: 95% !important;
-        max-height: 80vh !important;
-        width: auto !important;
-        height: auto !important;
-        border-radius: 12px !important;
-        object-fit: contain !important;
-        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5) !important;
-    }
-
-    .lb-counter {
-        bottom: 40px !important;
-        left: 50% !important;
-        transform: translateX(-50%) !important;
+        max-width: 95%;
+        border-radius: 12px;
     }
 }
+
 
 /* Unit Selection */
 .unit-selection {

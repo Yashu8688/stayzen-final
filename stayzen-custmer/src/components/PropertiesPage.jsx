@@ -2259,6 +2259,31 @@ export default function PropertiesPage({ userId }) {
                             </div>
 
                             <div className="pp-modal-body" style={{ padding: '24px', overflowY: 'auto', flex: 1 }}>
+                                {viewingProperty.imageUrls && viewingProperty.imageUrls.length > 0 && (
+                                    <div style={{ marginBottom: '25px' }}>
+                                        <h4 style={{ color: '#1aa79c', marginBottom: '12px', fontSize: '14px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Property Gallery</h4>
+                                        <div style={{ 
+                                            display: 'flex', 
+                                            gap: '12px', 
+                                            overflowX: 'auto', 
+                                            paddingBottom: '12px',
+                                            scrollbarWidth: 'thin'
+                                        }}>
+                                            {viewingProperty.imageUrls.map((url, i) => (
+                                                <div key={i} style={{ 
+                                                    flex: '0 0 180px', 
+                                                    height: '120px', 
+                                                    borderRadius: '12px', 
+                                                    overflow: 'hidden',
+                                                    border: '1px solid #e2e8f0',
+                                                    boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)'
+                                                }}>
+                                                    <img src={url} alt={`Property ${i}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
                                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '30px', marginBottom: '25px' }}>
                                     <div>
                                         <h4 style={{ color: '#1aa79c', marginBottom: '10px' }}>Owner / Manager</h4>

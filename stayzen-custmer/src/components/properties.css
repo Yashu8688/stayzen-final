@@ -3,14 +3,16 @@
     --pp-primary: #1aa79c;
     --pp-primary-light: rgba(26, 167, 156, 0.1);
     --pp-primary-hover: #148f85;
-    --pp-bg-light: #f9fafb;
+    --pp-bg-light: #f8fafc;
     --pp-border: #e2e8f0;
-    --pp-text-main: #1e293b;
+    --pp-text-main: #0f172a;
     --pp-text-sec: #64748b;
-    --pp-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.1);
+    --pp-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
     --pp-shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-    --pp-shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+    --pp-shadow-lg: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+    --pp-glass: rgba(255, 255, 255, 0.8);
 }
+
 
 .pp-container {
     display: flex;
@@ -173,17 +175,36 @@
 .pp-list-item {
     background: white;
     border: 1px solid var(--pp-border);
-    border-radius: 16px;
+    border-radius: 20px;
     padding: 24px 32px;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
     box-shadow: var(--pp-shadow-sm);
+    position: relative;
+    overflow: hidden;
+}
+
+.pp-list-item::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 4px;
+    height: 100%;
+    background: var(--pp-primary);
+    opacity: 0;
+    transition: opacity 0.3s;
 }
 
 .pp-list-item:hover {
-    transform: translateY(-2px);
-    border-color: var(--pp-primary);
-    box-shadow: 0 12px 24px -8px rgba(0, 0, 0, 0.1);
+    transform: translateY(-4px) scale(1.01);
+    border-color: var(--pp-primary-light);
+    box-shadow: var(--pp-shadow-lg);
 }
+
+.pp-list-item:hover::before {
+    opacity: 1;
+}
+
 
 .pp-item-main {
     display: flex;
@@ -445,13 +466,15 @@
 }
 
 .pp-modal-body {
-    padding: 20px;
+    padding: 32px;
     flex: 1;
     overflow-y: auto;
     overflow-x: hidden;
     min-height: 0;
-    /* Important for flex child with overflow */
+    scrollbar-width: thin;
+    scrollbar-color: var(--pp-border) transparent;
 }
+
 
 .pp-form-grid {
     display: grid;

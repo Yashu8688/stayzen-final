@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -564,43 +565,46 @@ const PropertyDetails = () => {
             </div>
 
             {/* Fullscreen Viewer Portal */}
-            <AnimatePresence>
-                {showFullscreen && (
-                    <motion.div
-                        className="pd-lightbox-overlay"
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        onClick={() => setShowFullscreen(false)}
-                    >
-                        <button className="lb-close" onClick={() => setShowFullscreen(false)}><X size={32} /></button>
+            {createPortal(
+                <AnimatePresence>
+                    {showFullscreen && (
+                        <motion.div
+                            className="pd-lightbox-overlay"
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            onClick={() => setShowFullscreen(false)}
+                        >
+                            <button className="lb-close" onClick={() => setShowFullscreen(false)}><X size={32} /></button>
 
-                        <div className="lb-stage" onClick={(e) => e.stopPropagation()}>
-                            <button className="lb-nav prev" onClick={() => setViewerIndex((prev) => (prev - 1 + images.length) % images.length)}>
-                                <ChevronLeft size={40} />
-                            </button>
+                            <div className="lb-stage" onClick={(e) => e.stopPropagation()}>
+                                <button className="lb-nav prev" onClick={() => setViewerIndex((prev) => (prev - 1 + images.length) % images.length)}>
+                                    <ChevronLeft size={40} />
+                                </button>
 
-                            <motion.div
-                                className="lb-img-container"
-                                key={viewerIndex}
-                                initial={{ scale: 0.9, opacity: 0 }}
-                                animate={{ scale: 1, opacity: 1 }}
-                                transition={{ type: "spring", damping: 25 }}
-                            >
-                                <img src={images[viewerIndex]} alt="Property Large View" />
-                            </motion.div>
+                                <motion.div
+                                    className="lb-img-container"
+                                    key={viewerIndex}
+                                    initial={{ scale: 0.9, opacity: 0 }}
+                                    animate={{ scale: 1, opacity: 1 }}
+                                    transition={{ type: "spring", damping: 25 }}
+                                >
+                                    <img src={images[viewerIndex]} alt="Property Large View" />
+                                </motion.div>
 
-                            <button className="lb-nav next" onClick={() => setViewerIndex((prev) => (prev + 1) % images.length)}>
-                                <ChevronRight size={40} />
-                            </button>
-                        </div>
+                                <button className="lb-nav next" onClick={() => setViewerIndex((prev) => (prev + 1) % images.length)}>
+                                    <ChevronRight size={40} />
+                                </button>
+                            </div>
 
-                        <div className="lb-counter">
-                            {viewerIndex + 1} / {images.length}
-                        </div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
+                            <div className="lb-counter">
+                                {viewerIndex + 1} / {images.length}
+                            </div>
+                        </motion.div>
+                    )}
+                </AnimatePresence>,
+                document.body
+            )}
         </div>
     );
 };
