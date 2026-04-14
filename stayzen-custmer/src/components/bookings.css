@@ -500,3 +500,98 @@
         opacity: 1;
     }
 }
+
+/* Mobile Responsiveness */
+@media (max-width: 768px) {
+    .bk-container {
+        padding: 0;
+    }
+
+    .bk-actions-bar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 1rem;
+        padding: 1rem;
+    }
+
+    .bk-search-wrapper {
+        max-width: none;
+    }
+
+    .bk-filters {
+        overflow-x: auto;
+        padding: 0.25rem;
+        justify-content: flex-start;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        display: flex;
+    }
+
+    .bk-filters::-webkit-scrollbar {
+        display: none;
+    }
+
+    .bk-filter-tab {
+        padding: 0.5rem 1.25rem;
+        flex-shrink: 0;
+    }
+
+    .bk-table-container {
+        border: none;
+        box-shadow: none;
+        background: transparent;
+    }
+
+    /* Card Layout for Mobile Table */
+    .bk-table thead {
+        display: none;
+    }
+
+    .bk-table tr:not(.bk-empty-state) {
+        display: block;
+        background: white;
+        border: 1px solid var(--bk-border);
+        border-radius: 20px;
+        margin-bottom: 1rem;
+        padding: 1rem;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+    }
+
+    .bk-table tr.bk-empty-state td {
+        display: block;
+        text-align: center;
+        padding: 4rem 1rem;
+        border: none;
+    }
+
+    .bk-table tr.bk-empty-state td::before {
+        display: none;
+    }
+
+    .bk-table td:not([colSpan]) {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0.75rem 0;
+        border: none;
+        border-bottom: 1px solid #f1f5f9;
+        text-align: right;
+    }
+
+    .bk-table td:last-child {
+        border-bottom: none;
+    }
+
+    .bk-table td:not([colSpan])::before {
+        content: attr(data-label);
+        font-weight: 700;
+        color: var(--bk-text-muted);
+        text-transform: uppercase;
+        font-size: 0.75rem;
+        text-align: left;
+    }
+
+    .bk-user-profile {
+        justify-content: flex-end;
+    }
+}

@@ -719,6 +719,52 @@
     .rn-property-name {
         text-align: right !important;
     }
+
+    /* Table Mobile Card Layout */
+    .rn-table thead {
+        display: none;
+    }
+
+    .rn-table tr {
+        display: block;
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        margin-bottom: 16px;
+        padding: 12px;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+
+    .rn-table td {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 8px 0;
+        border-bottom: 1px solid #f1f5f9;
+        text-align: right;
+    }
+
+    .rn-table td:last-child {
+        border-bottom: none;
+    }
+
+    .rn-table td::before {
+        content: attr(data-label);
+        font-weight: 700;
+        color: #64748b;
+        font-size: 12px;
+        text-transform: uppercase;
+        text-align: left;
+    }
+
+    .rn-renter-profile {
+        width: 100%;
+        justify-content: flex-end;
+    }
+
+    .rn-property-info {
+        text-align: right;
+    }
 }
 
 /* Payment Modal Specific Styles */

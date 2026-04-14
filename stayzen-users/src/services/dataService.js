@@ -12,22 +12,24 @@ import {
     orderBy,
     onSnapshot,
     limit,
-    startAfter
+    startAfter,
+    increment
 } from "firebase/firestore";
 import { db, auth } from "../firebase";
 
 // Collections
-const PROPERTIES_COLLECTION = "properties";
-const RENTERS_COLLECTION = "renters";
-const PAYMENTS_COLLECTION = "payments";
-const NOTIFICATIONS_COLLECTION = "notifications";
-const BOOKINGS_COLLECTION = "bookings";
-const FAVORITES_COLLECTION = "favorites";
-const SETTINGS_COLLECTION = "settings";
-const FAQS_COLLECTION = "faqs";
-const CHATS_COLLECTION = "chats";
-export const POSTS_COLLECTION = "posts";
+export const PROPERTIES_COLLECTION = "properties";
+export const POSTS_COLLECTION = "properties"; // Alias for compatibility
+export const RENTERS_COLLECTION = "renters";
+export const PAYMENTS_COLLECTION = "payments";
+export const NOTIFICATIONS_COLLECTION = "notifications";
+export const BOOKINGS_COLLECTION = "bookings";
+export const FAVORITES_COLLECTION = "favorites";
+export const SETTINGS_COLLECTION = "settings";
+export const FAQS_COLLECTION = "faqs";
+export const CHATS_COLLECTION = "chats";
 export const ROOMMATE_REQUESTS_COLLECTION = "roommate_requests";
+export const BANK_COLLECTION = "bank";
 
 const formatPost = (doc) => {
     const post = doc.data();
@@ -94,25 +96,35 @@ const expandPost = (post) => {
 };
 
 export const subscribeToPosts = (callback, maxLimit = 20) => {
+    // 💡 Performance Tip: Removed orderBy to avoid mandatory composite index for (isLive + createdAt).
+    // We sort client-side in the snapshot for zero-index overhead during dev/early stages.
     const q = query(
-        collection(db, POSTS_COLLECTION),
-        orderBy("createdAt", "desc"),
+        collection(db, PROPERTIES_COLLECTION),
+        where("isLive", "==", true),
         limit(maxLimit)
     );
     return onSnapshot(q, (snapshot) => {
         const allItems = [];
-        snapshot.docs.forEach(doc => {
+        // Sort docs client-side based on createdAt
+        const sortedDocs = [...snapshot.docs].sort((a, b) => {
+            const dateA = a.data().createdAt ? new Date(a.data().createdAt) : new Date(0);
+            const dateB = b.data().createdAt ? new Date(b.data().createdAt) : new Date(0);
+            return dateB - dateA;
+        });
+
+        sortedDocs.forEach(doc => {
             const formatted = formatPost(doc);
             const expanded = expandPost(formatted);
             allItems.push(...expanded);
         });
-        callback(allItems);
+        
+        callback(allItems, snapshot.docs[snapshot.docs.length - 1]);
     }, (error) => {
-        console.error("Posts Sync Error:", error);
+        console.error("Posts Sync Protocol Interrupted:", error);
     });
 };
 
-export const getPostsPaginated = async (lastVisible = null, batchSize = 12) => {
+export const getPostsPaginated = async (lastVisible = null, batchSize = 8) => {
     try {
         let q;
         if (lastVisible) {
@@ -162,50 +174,30 @@ export const getPostsPaginated = async (lastVisible = null, batchSize = 12) => {
 
 export const getPropertyById = async (id) => {
     try {
-        // Handle flattened IDs like "postId-bhk-0" or "postId-pg-1"
         let realId = id;
         let configIdx = -1;
-        let cType = null;
 
         if (id.includes('-bhk-')) {
             const parts = id.split('-bhk-');
             realId = parts[0];
             configIdx = parseInt(parts[1]);
-            cType = 'bhk';
         } else if (id.includes('-pg-')) {
             const parts = id.split('-pg-');
             realId = parts[0];
             configIdx = parseInt(parts[1]);
-            cType = 'pg';
         }
 
-        const docRef = doc(db, POSTS_COLLECTION, realId);
+        const docRef = doc(db, PROPERTIES_COLLECTION, realId);
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
             const postData = docSnap.data();
-
-            // 🔑 CRITICAL FIX: If ownerId is missing from the posts doc,
-            // look it up from the properties collection via propertyId
-            let ownerId = postData.ownerId || null;
-            if (!ownerId && postData.propertyId) {
-                try {
-                    const propSnap = await getDoc(doc(db, PROPERTIES_COLLECTION, postData.propertyId));
-                    if (propSnap.exists()) {
-                        ownerId = propSnap.data().ownerId || null;
-                    }
-                } catch (e) {
-                    console.warn("Could not resolve ownerId from properties:", e);
-                }
-            }
-
-            const basePost = formatPost({ id: docSnap.id, data: () => ({ ...postData, ownerId }) });
+            const basePost = formatPost({ id: docSnap.id, data: () => postData });
             const expanded = expandPost(basePost);
 
             if (configIdx !== -1) {
                 const specific = expanded.find(p => p.id === id);
                 return specific || expanded[0];
             }
-
             return expanded[0];
         }
         return null;
@@ -308,6 +300,7 @@ export const createBooking = async (bookingData) => {
                 paymentMethod: 'Razorpay',
                 paymentId: bookingData.paymentId || null,
                 ownerId: bookingData.ownerId || null,
+                commissionPercentage: bookingData.commissionPercentage || 10,
                 createdAt: new Date().toISOString()
             });
         }
@@ -569,14 +562,14 @@ export const updateRenterPaidAmount = async (identifier, propertyName, amountToA
     }
 };
 
-export const decrementAvailableUnits = async (postId) => {
+export const decrementAvailableUnits = async (propertyId) => {
     try {
-        const postRef = doc(db, POSTS_COLLECTION, postId);
-        const postSnap = await getDoc(postRef);
-        if (postSnap.exists()) {
-            const currentEmpty = Number(postSnap.data().emptyUnits || 0);
+        const docRef = doc(db, PROPERTIES_COLLECTION, propertyId);
+        const docSnap = await getDoc(docRef);
+        if (docSnap.exists()) {
+            const currentEmpty = Number(docSnap.data().emptyUnits || 0);
             if (currentEmpty > 0) {
-                await updateDoc(postRef, {
+                await updateDoc(docRef, {
                     emptyUnits: currentEmpty - 1,
                     updatedAt: new Date().toISOString()
                 });
@@ -652,6 +645,45 @@ export const updateUserProfile = async (userId, profileData) => {
     }
 };
 
+export const updateUserPresence = async (userId, isOnline) => {
+    try {
+        const presenceRef = doc(db, "presence", userId);
+        await setDoc(presenceRef, {
+            isOnline: isOnline,
+            lastActive: new Date().toISOString()
+        }, { merge: true });
+    } catch (error) {
+        console.error("Presence update error:", error);
+    }
+};
+
+export const subscribeToPresence = (userId, callback) => {
+    if (!userId) return () => {};
+    const presenceRef = doc(db, "presence", userId);
+    return onSnapshot(presenceRef, (snapshot) => {
+        if (snapshot.exists()) {
+            callback(snapshot.data());
+        } else {
+            callback(null);
+        }
+    });
+};
+
+export const subscribeToUserStatus = (userId, callback) => {
+    if (!userId) {
+        callback(null);
+        return () => {};
+    }
+    const userRef = doc(db, USERS_COLLECTION, userId);
+    return onSnapshot(userRef, (snapshot) => {
+        if (snapshot.exists()) {
+            callback(snapshot.data());
+        } else {
+            callback(null);
+        }
+    });
+};
+
 export const subscribeToUserProfile = (userId, callback) => {
     if (!userId) {
         callback(null);
@@ -683,11 +715,25 @@ export const findUserByPhone = async (phoneNumber) => {
     }
 };
 
+export const getBankDetails = async (userId) => {
+    try {
+        const bankRef = doc(db, BANK_COLLECTION, userId);
+        const bankSnap = await getDoc(bankRef);
+        if (bankSnap.exists()) {
+            return bankSnap.data();
+        }
+        return null;
+    } catch (error) {
+        console.error("Error fetching bank details:", error);
+        return null;
+    }
+};
+
 /**
  * MSG91 OTP SERVICES
  */
-const MSG91_AUTH_KEY = "478809AuxvhiDf692434a5P1";
-const MSG91_TEMPLATE_ID = "6921a3d5c37f1e344d2a2799"; // Please replace with your template ID
+const MSG91_AUTH_KEY = import.meta.env.VITE_MSG91_AUTH_KEY;
+const MSG91_TEMPLATE_ID = import.meta.env.VITE_MSG91_TEMPLATE_ID; // From environment variables
 
 export const sendMsg91Otp = async (phoneNumber) => {
     const cleanPhone = phoneNumber.replace(/\D/g, "");
@@ -770,8 +816,36 @@ export const subscribeToRoommateRequests = (callback, maxLimit = 30) => {
     );
     return onSnapshot(q, (snapshot) => {
         const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-        callback(data);
+        callback(data, snapshot.docs[snapshot.docs.length - 1]);
     });
+};
+
+export const getRoommateRequestsPaginated = async (lastVisible = null, batchSize = 8) => {
+    try {
+        let q;
+        if (lastVisible) {
+            q = query(
+                collection(db, ROOMMATE_REQUESTS_COLLECTION),
+                orderBy("createdAt", "desc"),
+                startAfter(lastVisible),
+                limit(batchSize)
+            );
+        } else {
+            q = query(
+                collection(db, ROOMMATE_REQUESTS_COLLECTION),
+                orderBy("createdAt", "desc"),
+                limit(batchSize)
+            );
+        }
+        const snapshot = await getDocs(q);
+        return {
+            requests: snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })),
+            lastVisible: snapshot.docs[snapshot.docs.length - 1]
+        };
+    } catch (error) {
+        console.error("Roommate Pagination Error:", error);
+        throw error;
+    }
 };
 
 export const createRoommateRequest = async (requestData) => {
@@ -805,18 +879,18 @@ export const deleteRoommateRequest = async (requestId) => {
     try {
         await deleteDoc(doc(db, ROOMMATE_REQUESTS_COLLECTION, requestId));
 
-        // 1. Delete by searching originalId property
-        const q = query(collection(db, POSTS_COLLECTION), where("originalId", "==", requestId));
+        // 1. Delete associated roommate posts (if any existed in properties)
+        const q = query(collection(db, PROPERTIES_COLLECTION), where("originalId", "==", requestId));
         const snap = await getDocs(q);
-        const deletePromises = snap.docs.map(item => deleteDoc(doc(db, POSTS_COLLECTION, item.id)));
+        const deletePromises = snap.docs.map(item => deleteDoc(doc(db, PROPERTIES_COLLECTION, item.id)));
         await Promise.all(deletePromises);
 
-        // 2. Fallback: Check if the post itself has the same ID
+        // 2. Fallback: Check if the property/post itself has the same ID
         try {
-            const postRef = doc(db, POSTS_COLLECTION, requestId);
-            const postSnap = await getDoc(postRef);
-            if (postSnap.exists()) {
-                await deleteDoc(postRef);
+            const propRef = doc(db, PROPERTIES_COLLECTION, requestId);
+            const propSnap = await getDoc(propRef);
+            if (propSnap.exists()) {
+                await deleteDoc(propRef);
             }
         } catch (e) {
             console.warn("Secondary delete check failed:", e);
@@ -829,16 +903,22 @@ export const deleteRoommateRequest = async (requestId) => {
     }
 };
 
-export const subscribeToMessages = (chatId, callback, maxLimit = 50) => {
+export const subscribeToMessages = (chatId, callback, clearedAt = null, maxLimit = 50) => {
     const q = query(
         collection(db, CHATS_COLLECTION, chatId, "messages"),
         orderBy("createdAt", "desc"),
         limit(maxLimit)
     );
     return onSnapshot(q, (snapshot) => {
-        const messages = snapshot.docs
-            .map(doc => ({ id: doc.id, ...doc.data() }))
-            .reverse(); // Newest at bottom for UI
+        let messages = snapshot.docs
+            .map(doc => ({ id: doc.id, ...doc.data() }));
+        
+        // Filter out messages cleared by the user
+        if (clearedAt) {
+            messages = messages.filter(m => m.createdAt > clearedAt);
+        }
+        
+        messages = messages.reverse(); // Newest at bottom for UI
         callback(messages);
     });
 };
@@ -866,15 +946,30 @@ export const sendMessage = async (chatId, messageData) => {
             ...messageData,
             createdAt: new Date().toISOString()
         });
-        // Update the chat document with last message
+
+        // Find the other participant(s) to increment their unread count
+        const otherParticipantId = messageData.participants.find(p => p !== messageData.senderId);
+
+        // Update the chat document with last message and unread count
         await setDoc(doc(db, CHATS_COLLECTION, chatId), {
             lastMessage: messageData.text,
             lastMessageAt: new Date().toISOString(),
-            participants: messageData.participants
+            participants: messageData.participants,
+            [`unreadCounts.${otherParticipantId}`]: increment(1)
         }, { merge: true });
     } catch (error) {
         console.error("Error sending message:", error);
         throw error;
+    }
+};
+
+export const markChatAsRead = async (chatId, userId) => {
+    try {
+        await updateDoc(doc(db, CHATS_COLLECTION, chatId), {
+            [`unreadCounts.${userId}`]: 0
+        });
+    } catch (error) {
+        console.error("Error marking chat as read:", error);
     }
 };
 
@@ -906,20 +1001,45 @@ export const reportChatProtocol = async (reportData) => {
     }
 };
 
-export const clearChatHistory = async (chatId) => {
+export const clearChatHistory = async (chatId, userId) => {
     try {
-        const q = query(collection(db, CHATS_COLLECTION, chatId, "messages"));
-        const snapshot = await getDocs(q);
-        const deletePromises = snapshot.docs.map(doc => deleteDoc(doc.ref));
-        await Promise.all(deletePromises);
-
-        await updateDoc(doc(db, CHATS_COLLECTION, chatId), {
-            lastMessage: "Conversation cleared",
-            lastMessageAt: new Date().toISOString()
+        const chatRef = doc(db, CHATS_COLLECTION, chatId);
+        await updateDoc(chatRef, {
+            [`clearedAt.${userId}`]: new Date().toISOString()
         });
         return true;
     } catch (error) {
         console.error("Clear Chat Protocol Interrupted:", error);
+        throw error;
+    }
+};
+
+export const blockChatProtocol = async (chatId, blockerId) => {
+    try {
+        const chatRef = doc(db, CHATS_COLLECTION, chatId);
+        await updateDoc(chatRef, {
+            status: 'blocked',
+            blockedBy: blockerId,
+            blockedAt: new Date().toISOString()
+        });
+        return true;
+    } catch (error) {
+        console.error("Block Protocol Failed:", error);
+        throw error;
+    }
+};
+
+export const unblockChatProtocol = async (chatId) => {
+    try {
+        const chatRef = doc(db, CHATS_COLLECTION, chatId);
+        await updateDoc(chatRef, {
+            status: 'accepted',
+            blockedBy: null,
+            blockedAt: null
+        });
+        return true;
+    } catch (error) {
+        console.error("Unblock Protocol Failed:", error);
         throw error;
     }
 };

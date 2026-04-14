@@ -10,16 +10,15 @@ const PropertyCard = memo(({ item, isFavorite, onToggleFavorite, compact, onStar
     const [activeImage, setActiveImage] = useState(0);
     const [showPricingModal, setShowPricingModal] = useState(false);
 
-    const images = item.propertyImage ? [item.propertyImage] : (item.imageUrls || item.images || []);
+    const allImages = [
+        ...(item.imageUrls || []),
+        ...(item.images || []),
+        ...(item.propertyImages || []),
+        ...(item.propertyImage ? [item.propertyImage] : [])
+    ];
+    const images = [...new Set(allImages)].filter(img => typeof img === 'string' && img.trim() !== '');
     const title = item.name || item.propertyName || 'Premium Property';
 
-    useEffect(() => {
-        if (!images || images.length <= 1) return;
-        const interval = setInterval(() => {
-            setActiveImage((prev) => (prev + 1) % images.length);
-        }, 8000);
-        return () => clearInterval(interval);
-    }, [images.length]);
 
     let minRent = Infinity;
     if (item.bhkAllocations && item.bhkAllocations.length > 0) {
@@ -34,8 +33,19 @@ const PropertyCard = memo(({ item, isFavorite, onToggleFavorite, compact, onStar
         });
     }
 
-    let displayRent = item.dailyRent || item.monthlyRent || item.rent || item.price || '';
-    if (minRent !== Infinity && (!displayRent || displayRent === '' || displayRent === '0')) {
+    const currentTitle = (item.name || item.propertyName || '').toLowerCase();
+    let specificRent = null;
+    
+    if (item.bhkAllocations) {
+        const matchingAlloc = item.bhkAllocations.find(a => currentTitle.includes(a.bhkType.toLowerCase()));
+        if (matchingAlloc) specificRent = matchingAlloc.pricePerUnit;
+    } else if (item.roomConfigurations) {
+        const matchingConf = item.roomConfigurations.find(c => currentTitle.includes(c.type.toLowerCase()));
+        if (matchingConf) specificRent = matchingConf.rentAmount;
+    }
+
+    let displayRent = specificRent || item.price || item.rent || item.monthlyRent || item.dailyRent || '';
+    if (!displayRent && minRent !== Infinity) {
         displayRent = `₹${minRent}`;
     }
 
@@ -49,8 +59,13 @@ const PropertyCard = memo(({ item, isFavorite, onToggleFavorite, compact, onStar
 
     let period = '';
     if (!isPriceOnRequest) {
-        if (item.rentType?.toLowerCase() === 'daywise' || item.dailyRent) period = '/day';
-        else if (item.rentType?.toLowerCase() === 'weekly') period = '/wk';
+        const matchingUnit = item.bhkAllocations?.find(a => currentTitle.includes(a.bhkType.toLowerCase()))
+            || item.roomConfigurations?.find(c => currentTitle.includes(c.type.toLowerCase()));
+            
+        const rt = (matchingUnit?.rentType || item.rentType)?.toLowerCase();
+        
+        if (rt === 'daywise' || rt === 'daily' || item.dailyRent) period = '/day';
+        else if (rt === 'weekly') period = '/wk';
         else period = '/mo';
     }
 
@@ -62,13 +77,20 @@ const PropertyCard = memo(({ item, isFavorite, onToggleFavorite, compact, onStar
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             whileHover={{ y: -12 }}
-            onClick={() => navigate(`/property/${item.id}`)}
+        onClick={() => {
+            if (item.postType === 'roommate') return; // Don't navigate to property page for roommates
+            const cleanName = (item.name || item.propertyName || 'Property').toLowerCase().trim().replace(/[^\w\s-]/g, '').replace(/[\s_-]+/g, '-');
+            navigate(`/property/${cleanName}--${item.id}`);
+        }}
         >
-            <div className="card-media">
-                <div
-                    className="media-backdrop"
-                    style={{ backgroundImage: `url(${images[(activeImage - 1 + images.length) % images.length]})` }}
-                />
+            <div 
+                className="card-media"
+                style={{ 
+                    backgroundImage: `url(${images[activeImage]})`,
+                    backgroundSize: 'cover',
+                    backgroundPosition: 'center'
+                }}
+            >
                 <AnimatePresence initial={false}>
                     <motion.img
                         key={activeImage}
@@ -78,7 +100,9 @@ const PropertyCard = memo(({ item, isFavorite, onToggleFavorite, compact, onStar
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
-                        transition={{ duration: 0.5 }}
+                        transition={{ duration: 0.4 }}
+                        loading="lazy"
+                        decoding="async"
                     />
                 </AnimatePresence>
 
@@ -100,7 +124,7 @@ const PropertyCard = memo(({ item, isFavorite, onToggleFavorite, compact, onStar
 
                     <div className="overlay-bottom">
                         <div className="media-ticker">
-                            {images.slice(0, 5).map((_, i) => (
+                            {images.slice(0, 10).map((_, i) => (
                                 <div key={i} className={`ticker-dot ${i === activeImage ? 'active' : ''}`} />
                             ))}
                         </div>
@@ -114,7 +138,11 @@ const PropertyCard = memo(({ item, isFavorite, onToggleFavorite, compact, onStar
 
             <div className="card-content">
                 <div className="content-upper">
-                    <h3 className="prop-title-new">{title.toUpperCase()}</h3>
+                    <h3 className="prop-title-new">
+                        {item.postType === 'roommate' 
+                            ? (item.userName || 'Resident').toUpperCase() 
+                            : title.toUpperCase()}
+                    </h3>
                     <div className="rating-mini">
                         <Star size={14} fill="#f59e0b" color="#f59e0b" />
                         <span>{item.rating || '4.8'}</span>
@@ -124,7 +152,7 @@ const PropertyCard = memo(({ item, isFavorite, onToggleFavorite, compact, onStar
                 <div className="prop-info-stack">
                     <p className="info-line-1">
                         {item.postType === 'roommate'
-                            ? `${item.sharingType} • ${item.posterGender}`
+                            ? `${item.sharingType} • ${item.posterGender} @ ${item.propertyName || 'Property'}`
                             : `${item.city || 'Tirupati'} | Rated: ${item.rating || '4.8'}`
                         }
                     </p>
@@ -143,20 +171,26 @@ const PropertyCard = memo(({ item, isFavorite, onToggleFavorite, compact, onStar
                     </div>
                     {item.postType === 'roommate' ? (
                         <button
-                            className="book-btn-new roommate-btn"
+                            className={`book-btn-new roommate-btn ${item.isPending ? 'pending' : ''} ${item.isAccepted ? 'accepted' : ''}`}
+                            disabled={item.isPending}
                             onClick={(e) => {
                                 e.stopPropagation();
-                                navigate('/roommates');
+                                if (onStartChat && item.userId) {
+                                  onStartChat(item.userId, item.userName || 'Roommate');
+                                } else {
+                                  navigate('/roommates');
+                                }
                             }}
                         >
-                            Connect Roommate
+                            {item.isPending ? 'Pending' : item.isAccepted ? 'Chat' : 'Connect'}
                         </button>
                     ) : (
                         <button
                             className="book-btn-new"
                             onClick={(e) => {
                                 e.stopPropagation();
-                                navigate(`/property/${item.id}`);
+                                const cleanName = (item.name || item.propertyName || 'Property').toLowerCase().trim().replace(/[^\w\s-]/g, '').replace(/[\s_-]+/g, '-');
+                                navigate(`/property/${cleanName}--${item.id}`);
                             }}
                         >
                             Book Now

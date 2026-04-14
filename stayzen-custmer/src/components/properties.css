@@ -22,6 +22,12 @@
     padding: 24px;
 }
 
+@media (max-width: 768px) {
+    .pp-container {
+        padding: 0;
+    }
+}
+
 /* Action Bar */
 .pp-action-bar {
     display: flex;

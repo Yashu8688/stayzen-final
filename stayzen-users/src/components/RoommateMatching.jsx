@@ -1,15 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     Users, Search, MessageSquare, Plus, X, Send, User, MapPin, Briefcase, Sparkles,
-    Shield, Home, Check, Play, Clock, Camera, Image as ImageIcon, Trash2
+    Shield, Home, Check, Play, Clock, Camera, Image as ImageIcon, Trash2, SearchX, ExternalLink, UserX, ChevronDown, Pencil
 } from 'lucide-react';
 import { db, storage, auth } from '../firebase';
-import { collection, addDoc, updateDoc, doc, getDocs, query, where, onSnapshot, setDoc } from 'firebase/firestore';
+import { collection, addDoc, updateDoc, doc, getDocs, query, where, onSnapshot, setDoc, deleteDoc } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import {
     subscribeToRoommateRequests,
+    getRoommateRequestsPaginated,
     createRoommateRequest,
     updateRoommateRequest,
     deleteRoommateRequest,
@@ -18,14 +19,20 @@ import {
     findOrCreateChat,
     subscribeToUserBookings,
     POSTS_COLLECTION,
-    triggerEmailProtocol
+    triggerEmailProtocol,
+    subscribeToUserFavorites,
+    toggleFavorite,
+    subscribeToPresence,
+    updateUserPresence
 } from '../services/dataService';
+import PropertyCard from './shared/PropertyCard';
 import './RoommateMatching.css';
 
 export default function RoommateMatching() {
     const navigate = useNavigate();
     const location = useLocation();
     const [requests, setRequests] = useState([]);
+    const [userFavorites, setUserFavorites] = useState([]);
     const [searchQuery, setSearchQuery] = useState('');
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
     const [activeChat, setActiveChat] = useState(null);
@@ -34,6 +41,10 @@ export default function RoommateMatching() {
     const [isChatOpen, setIsChatOpen] = useState(false);
     const [activeBookings, setActiveBookings] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [lastVisible, setLastVisible] = useState(null);
+    const [isMoreLoading, setIsMoreLoading] = useState(false);
+    const [hasMore, setHasMore] = useState(true);
+    const [displayLimit, setDisplayLimit] = useState(8);
 
     const [formData, setFormData] = useState({
         bookingId: 'manual',
@@ -57,25 +68,77 @@ export default function RoommateMatching() {
     const [previews, setPreviews] = useState([]);
     const [activeTab, setActiveTab] = useState('browse');
     const [chatRequests, setChatRequests] = useState([]);
+    const [sentRequests, setSentRequests] = useState([]);
     const [openDropdown, setOpenDropdown] = useState(null);
     const [editingRequestId, setEditingRequestId] = useState(null);
+    const [friends, setFriends] = useState([]);
+    const [activeChatParticipantId, setActiveChatParticipantId] = useState(null);
 
     useEffect(() => {
-        const unsubscribe = subscribeToRoommateRequests((data) => {
+        const unsubscribe = subscribeToRoommateRequests((data, lastDoc) => {
             setRequests(data);
+            setLastVisible(lastDoc);
             setLoading(false);
-        });
+            if (data.length < 30) setHasMore(false);
+        }, 30);
 
         let unsubscribeChatRequests = () => { };
+        let unsubscribeSentRequests = () => { };
         let unsubscribeBookings = () => { };
+        let unsubscribeFavs = () => { };
+
         if (auth.currentUser) {
-            const q = query(
+            // Received Requests
+            const receivedQ = query(
                 collection(db, "chat_requests"),
                 where("targetUserId", "==", auth.currentUser.uid),
                 where("status", "==", "pending")
             );
-            unsubscribeChatRequests = onSnapshot(q, (snapshot) => {
+            const unsubscribeReceived = onSnapshot(receivedQ, (snapshot) => {
                 setChatRequests(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+            });
+
+            // Friends (Accepted - where I am the target)
+            const acceptedReceivedQ = query(
+                collection(db, "chat_requests"),
+                where("targetUserId", "==", auth.currentUser.uid),
+                where("status", "in", ["accepted", "disconnected"])
+            );
+            const unsubscribeAcceptedReceived = onSnapshot(acceptedReceivedQ, (snapshot) => {
+                const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), isTarget: true }));
+                setFriends(prev => {
+                    const otherFriends = prev.filter(f => !f.isTarget);
+                    return [...otherFriends, ...data];
+                });
+            });
+
+            // Friends (Accepted - where I am the sender)
+            const acceptedSentQ = query(
+                collection(db, "chat_requests"),
+                where("senderId", "==", auth.currentUser.uid),
+                where("status", "in", ["accepted", "disconnected"])
+            );
+            const unsubscribeAcceptedSent = onSnapshot(acceptedSentQ, (snapshot) => {
+                const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), isSender: true }));
+                setFriends(prev => {
+                    const otherFriends = prev.filter(f => !f.isSender);
+                    return [...otherFriends, ...data];
+                });
+            });
+
+            unsubscribeChatRequests = () => {
+                unsubscribeReceived();
+                unsubscribeAcceptedReceived();
+                unsubscribeAcceptedSent();
+            };
+
+            // Sent Requests (Both Pending and Accepted)
+            const sentQ = query(
+                collection(db, "chat_requests"),
+                where("senderId", "==", auth.currentUser.uid)
+            );
+            unsubscribeSentRequests = onSnapshot(sentQ, (snapshot) => {
+                setSentRequests(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
             });
 
             unsubscribeBookings = subscribeToUserBookings(auth.currentUser.uid, (data) => {
@@ -84,12 +147,19 @@ export default function RoommateMatching() {
                 );
                 setActiveBookings(confirmed);
             });
+
+            unsubscribeFavs = subscribeToUserFavorites(auth.currentUser.uid, (data) => {
+                const favIds = data.map(f => f.propertyId);
+                setUserFavorites(favIds);
+            });
         }
 
         return () => {
             unsubscribe();
             unsubscribeBookings();
             unsubscribeChatRequests();
+            unsubscribeSentRequests();
+            unsubscribeFavs();
         };
     }, []);
 
@@ -113,157 +183,25 @@ export default function RoommateMatching() {
         }
     }, [location.state, loading, requests]);
 
-    useEffect(() => {
-        if (activeChat) {
-            const unsubscribe = subscribeToMessages(activeChat, (data) => {
-                setMessages(data);
-            });
-            return () => unsubscribe();
-        }
-    }, [activeChat]);
+    const handleToggleFavorite = useCallback(async (e, prop) => {
+        e.stopPropagation();
+        if (!auth.currentUser) return navigate('/auth');
+        try { await toggleFavorite(auth.currentUser.uid, prop); }
+        catch (error) { console.error("Error toggling favorite:", error); }
+    }, [navigate]);
 
-    const handleImageSelect = (e) => {
-        const files = Array.from(e.target.files);
-        if (files.length + selectedFiles.length > 5) {
-            alert("Maximum 5 images allowed.");
-            return;
-        }
-        setSelectedFiles(prev => [...prev, ...files]);
-        const newPreviews = files.map(file => URL.createObjectURL(file));
-        setPreviews(prev => [...prev, ...newPreviews]);
-    };
-
-    const removeImage = (index) => {
-        setSelectedFiles(prev => prev.filter((_, i) => i !== index));
-        setPreviews(prev => prev.filter((_, i) => i !== index));
-    };
-
-    const handleCreateRequest = async (e) => {
-        e.preventDefault();
-        const isStayZenBooking = formData.bookingId !== 'manual';
-        if (isStayZenBooking && !formData.bookingId) return alert("Please select stay.");
-        if (!isStayZenBooking && (!formData.propertyName || !formData.location)) return alert("Enter details.");
-        if (!formData.phoneNumber || !formData.realName) return alert("Enter name and phone.");
-
-        setUploading(true);
-        try {
-            let uploadedUrls = formData.propertyImages || [];
-            if (selectedFiles.length > 0) {
-                const newUrls = [];
-                for (const file of selectedFiles) {
-                    const storageRef = ref(storage, `roommate_requests/${Date.now()}_${file.name}`);
-                    const snapshot = await uploadBytes(storageRef, file);
-                    const url = await getDownloadURL(snapshot.ref);
-                    newUrls.push(url);
-                }
-                uploadedUrls = [...uploadedUrls, ...newUrls];
-            }
-
-            let finalPropName = formData.propertyName;
-            let finalLocation = formData.location;
-            let finalRent = formData.rent;
-            let finalImage = uploadedUrls[0] || '';
-
-            if (isStayZenBooking) {
-                const selectedBooking = activeBookings.find(b => b.id === formData.bookingId);
-                finalPropName = selectedBooking.propertyName;
-                finalLocation = selectedBooking.location;
-                finalRent = selectedBooking.rent || selectedBooking.price;
-                if (!finalImage) finalImage = selectedBooking.image;
-            }
-
-            const requestData = {
-                ...formData,
-                propertyName: finalPropName,
-                location: finalLocation,
-                rent: finalRent,
-                propertyImages: uploadedUrls,
-                propertyImage: finalImage,
-                userId: auth.currentUser.uid,
-                userName: formData.realName || auth.currentUser.displayName || auth.currentUser.email.split('@')[0],
-                userEmail: auth.currentUser.email,
-                type: 'Roommate Matching',
-                isExternal: !isStayZenBooking,
-                createdAt: formData.createdAt || new Date().toISOString()
-            };
-
-            const postData = {
-                ...requestData,
-                name: `Roommate @ ${finalPropName}`,
-                postType: 'roommate',
-                gender: requestData.posterGender,
-                preference: requestData.preferredGender,
-                sharing: requestData.sharingType
-            };
-
-            if (editingRequestId) {
-                await updateRoommateRequest(editingRequestId, requestData);
-                const q = query(collection(db, POSTS_COLLECTION), where("originalId", "==", editingRequestId));
-                const snap = await getDocs(q);
-                if (!snap.empty) {
-                    await updateDoc(doc(db, POSTS_COLLECTION, snap.docs[0].id), postData);
-                } else {
-                    // Fallback: If originalId search fails, try direct ID update
-                    await setDoc(doc(db, POSTS_COLLECTION, editingRequestId), postData, { merge: true });
-                }
-                alert("Roommate post updated successfully!");
-            } else {
-                const requestId = await createRoommateRequest(requestData);
-                // Assign identical ID for both collections for perfect sync
-                await setDoc(doc(db, POSTS_COLLECTION, requestId), {
-                    ...postData,
-                    originalId: requestId
-                });
-                alert("Roommate request posted successfully!");
-            }
-
-            setIsCreateModalOpen(false);
-            setEditingRequestId(null);
-            setFormData({
-                bookingId: 'manual', propertyName: '', location: '', qualities: '',
-                sharingType: '2x Sharing', description: '', rent: '', amenities: '',
-                posterGender: 'Male', posterOccupation: '', preferredGender: 'Any',
-                phoneNumber: '', realName: ''
-            });
-            setSelectedFiles([]);
-            setPreviews([]);
-        } catch (error) {
-            console.error(error);
-            alert("Error saving.");
-        } finally {
-            setUploading(false);
-        }
-    };
-
-    const handleEditRequest = (req) => {
-        setEditingRequestId(req.id);
-        setFormData({ ...req, bookingId: req.bookingId || 'manual' });
-        setPreviews(req.propertyImages || []);
-        setIsCreateModalOpen(true);
-    };
-
-    const handleDeleteRequest = async (requestId) => {
-        if (!window.confirm("Sure?")) return;
-        try {
-            await deleteRoommateRequest(requestId);
-            alert("Deleted.");
-        } catch (error) {
-            console.error(error);
-        }
-    };
-
-    const handleRequestChat = async (req) => {
+    const handleRequestChat = useCallback(async (req) => {
         if (!auth.currentUser) return navigate('/auth');
         try {
-            const q = query(collection(db, "chat_requests"), where("senderId", "==", auth.currentUser.uid), where("requestId", "==", req.id || req.userId));
-            const snap = await getDocs(q);
-            if (!snap.empty) return alert("Already sent!");
+            const currentSent = sentRequests.find(sr => sr.requestId === (req.id || req.userId));
+            if (currentSent) return;
 
             await addDoc(collection(db, "chat_requests"), {
                 requestId: req.id || req.userId,
                 senderId: auth.currentUser.uid,
                 senderName: auth.currentUser.displayName || auth.currentUser.email.split('@')[0],
                 targetUserId: req.userId,
+                targetUserName: req.userName,
                 propertyName: req.propertyName,
                 status: 'pending',
                 createdAt: new Date().toISOString()
@@ -278,17 +216,16 @@ export default function RoommateMatching() {
                 createdAt: new Date().toISOString()
             });
 
-            // Trigger an email alert if we have the target user's email 
             if (req.userEmail) {
                 const mailSubject = `New Connection Request on StayZen`;
                 const mailHTML = `
                     <div style="font-family: sans-serif; padding: 20px; color: #333; background: #fafafa; border-radius: 8px;">
-                        <h2 style="color: #1aa79c; margin-bottom: 5px;">StayZen Connections</h2>
+                        <h2 style="color: #45A194; margin-bottom: 5px;">StayZen Connections</h2>
                         <hr style="border: 0; background: #eee; height: 1px; margin-bottom: 20px;" />
                         <p style="font-size: 16px;">Hello,</p>
                         <p style="font-size: 16px;"><strong>${auth.currentUser.displayName || auth.currentUser.email.split('@')[0]}</strong> has requested to connect with you regarding your listing at <strong>${req.propertyName}</strong>.</p>
                         <p style="font-size: 16px; margin-top: 20px;">
-                            <a href="https://stayzen-dcc00.web.app/roommates" style="background: #1aa79c; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">
+                            <a href="https://stayzen-dcc00.web.app/roommates" style="background: #45A194; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">
                                 View Request
                             </a>
                         </p>
@@ -298,16 +235,262 @@ export default function RoommateMatching() {
                 `;
                 triggerEmailProtocol(req.userEmail, mailSubject, mailHTML);
             }
-
-            alert("Sent!");
         } catch (error) { console.error(error); }
+    }, [sentRequests]);
+
+    const handleConnectAction = useCallback((userId, userName) => {
+        const req = requests.find(r => r.userId === userId);
+        if (req) {
+            const status = getSentStatus(req.id || req.userId);
+            if (status === 'accepted') {
+                handleStartChat(userId, userName);
+            } else if (!status) {
+                handleRequestChat(req);
+            }
+        }
+    }, [requests, handleRequestChat]);
+
+    const handleRemoveConnection = useCallback(async (e, reqId, status) => {
+        e.stopPropagation();
+        try {
+            const q = query(collection(db, "chat_requests"), where("senderId", "==", auth.currentUser.uid), where("requestId", "==", reqId));
+            const snap = await getDocs(q);
+            if (!snap.empty) {
+                await deleteDoc(doc(db, "chat_requests", snap.docs[0].id));
+            }
+        } catch (error) { console.error(error); }
+    }, []);
+
+    const handleStartChat = useCallback(async (targetUserId, targetUserName) => {
+        if (!auth.currentUser) return navigate('/auth');
+        try {
+            const chatId = await findOrCreateChat(auth.currentUser.uid, targetUserId, auth.currentUser.displayName, targetUserName);
+            navigate('/chats', { state: { activeChatId: chatId } });
+        } catch (error) { console.error("Error starting chat:", error); }
+    }, [navigate]);
+
+    const handleToggleFriendStatus = async (requestDocId, currentStatus, targetUserId, targetUserName) => {
+        const isRemoving = currentStatus !== 'disconnected';
+        const action = isRemoving ? "remove" : "add";
+        
+        if (!window.confirm(`Are you sure you want to ${action} chat for ${targetUserName}?`)) return;
+        
+        try {
+            const chatId = await findOrCreateChat(auth.currentUser.uid, targetUserId, auth.currentUser.displayName, targetUserName);
+            const newStatus = isRemoving ? 'disconnected' : 'accepted';
+            
+            // 1. Update Chat Request Status
+            await updateDoc(doc(db, "chat_requests", requestDocId), {
+                status: newStatus,
+                updatedAt: new Date().toISOString()
+            });
+
+            // 2. Update Chat Status
+            await updateDoc(doc(db, "chats", chatId), {
+                status: newStatus,
+                disconnectedAt: isRemoving ? new Date().toISOString() : null,
+                disconnectedBy: isRemoving ? auth.currentUser.uid : null
+            });
+
+            // Removed automatic navigation. User stays on the same page.
+        } catch (error) {
+            console.error(`Error toggling friend status:`, error);
+        }
+    };
+
+    const handlePermanentRemove = async (requestDocId, targetUserId, targetUserName) => {
+        if (!window.confirm(`Are you sure you want to remove ${targetUserName} from your friends list? Chats will be preserved as read-only.`)) return;
+        
+        try {
+            const chatId = [auth.currentUser.uid, targetUserId].sort().join('_');
+            
+            // 1. Delete Chat Request (Removes from friends list)
+            await deleteDoc(doc(db, "chat_requests", requestDocId));
+
+            // 2. Set Chat to Read-Only (Disconnected)
+            await updateDoc(doc(db, "chats", chatId), {
+                status: 'disconnected',
+                disconnectedAt: new Date().toISOString(),
+                disconnectedBy: auth.currentUser.uid
+            });
+
+            alert(`${targetUserName} has been removed from your friends.`);
+        } catch (error) {
+            console.error("Removal Failed:", error);
+        }
+    };
+
+    useEffect(() => {
+        if (activeChat) {
+            const unsubscribe = subscribeToMessages(activeChat.id, (data) => {
+                setMessages(data);
+            });
+            return () => unsubscribe();
+        }
+    }, [activeChat?.id]);
+
+    const handleImageSelect = (e) => {
+        const files = Array.from(e.target.files);
+        if (files.length + selectedFiles.length > 5) return;
+        setSelectedFiles(prev => [...prev, ...files]);
+        const newPreviews = files.map(file => URL.createObjectURL(file));
+        setPreviews(prev => [...prev, ...newPreviews]);
+    };
+
+    const removeImage = (index) => {
+        setSelectedFiles(prev => prev.filter((_, i) => i !== index));
+        setPreviews(prev => prev.filter((_, i) => i !== index));
+    };
+
+    const handleCreateRequest = async (e) => {
+        e.preventDefault();
+        const isStayZenBooking = formData.bookingId !== 'manual';
+        if (isStayZenBooking && !formData.bookingId) return; 
+
+        setUploading(true);
+        try {
+            // Manual Validation for Mandatory Fields
+            if (!formData.realName || !formData.phoneNumber || !formData.posterOccupation) {
+                alert("Please fill in the mandatory fields: Full Name, Phone, and Occupation.");
+                setUploading(false);
+                return;
+            }
+            if (isStayZenBooking && !formData.bookingId) {
+                alert("Please select a valid booking.");
+                setUploading(false);
+                return;
+            }
+
+            let uploadedUrls = formData.propertyImages || [];
+            if (selectedFiles.length > 0) {
+                const newUrls = [];
+                for (const file of selectedFiles) {
+                    const storageRef = ref(storage, `roommate_requests/${Date.now()}_${file.name}`);
+                    const snapshot = await uploadBytes(storageRef, file);
+                    const url = await getDownloadURL(snapshot.ref);
+                    newUrls.push(url);
+                }
+                uploadedUrls = [...uploadedUrls, ...newUrls];
+            }
+
+            let finalPropName = formData.propertyName || 'Other';
+            let finalLocation = formData.location || 'Not Specified';
+            let finalRent = formData.rent || 'Price on request';
+            let finalImage = uploadedUrls[0] || '';
+
+            if (isStayZenBooking) {
+                const selectedBooking = activeBookings.find(b => b.id === formData.bookingId);
+                if (selectedBooking) {
+                    finalPropName = selectedBooking.propertyName;
+                    finalLocation = selectedBooking.location;
+                    finalRent = selectedBooking.rent || selectedBooking.price;
+                    if (!finalImage) finalImage = selectedBooking.image;
+                }
+            }
+
+            // Create requestData with strict fallbacks
+            const requestData = {
+                bookingId: formData.bookingId || 'manual',
+                realName: formData.realName || '',
+                phoneNumber: formData.phoneNumber || '',
+                propertyName: finalPropName,
+                location: finalLocation,
+                userId: auth.currentUser.uid,
+                userName: formData.realName || auth.currentUser.displayName || auth.currentUser.email.split('@')[0],
+                userEmail: auth.currentUser.email,
+                type: 'Roommate Matching',
+                isExternal: !isStayZenBooking,
+                createdAt: formData.createdAt || new Date().toISOString(),
+                qualities: formData.qualities || 'Flexible',
+                rent: finalRent,
+                amenities: formData.amenities || 'Not specified',
+                description: formData.description || '',
+                sharingType: formData.sharingType || '2x Sharing',
+                posterGender: formData.posterGender || 'Male',
+                preferredGender: formData.preferredGender || 'Any',
+                posterOccupation: formData.posterOccupation || '',
+                propertyImages: uploadedUrls,
+                propertyImage: finalImage
+            };
+
+            const postData = {
+                ...requestData,
+                name: `Roommate @ ${requestData.propertyName}`,
+                postType: 'roommate',
+                isLive: true,
+                gender: requestData.posterGender,
+                preference: requestData.preferredGender,
+                sharing: requestData.sharingType
+            };
+
+            if (editingRequestId) {
+                await updateRoommateRequest(editingRequestId, requestData);
+                const q = query(collection(db, POSTS_COLLECTION), where("originalId", "==", editingRequestId));
+                const snap = await getDocs(q);
+                if (!snap.empty) {
+                    await updateDoc(doc(db, POSTS_COLLECTION, snap.docs[0].id), postData);
+                } else {
+                    await setDoc(doc(db, POSTS_COLLECTION, editingRequestId), postData, { merge: true });
+                }
+                alert("Updated successfully!");
+            } else {
+                const requestId = await createRoommateRequest(requestData);
+                await setDoc(doc(db, POSTS_COLLECTION, requestId), {
+                    ...postData,
+                    originalId: requestId
+                });
+                alert("Broadcasted successfully!");
+            }
+
+            setIsCreateModalOpen(false);
+            setEditingRequestId(null);
+            setActiveTab('my-posts'); // Switch to Your Posts tab to see the new post
+            setFormData({
+                bookingId: 'manual', propertyName: '', location: '', qualities: '',
+                sharingType: '2x Sharing', description: '', rent: '', amenities: '',
+                posterGender: 'Male', posterOccupation: '', preferredGender: 'Any',
+                phoneNumber: '', realName: ''
+            });
+            setSelectedFiles([]);
+            setPreviews([]);
+        } catch (error) {
+            console.error("Save Error:", error);
+            alert("Error: " + error.message);
+        } finally {
+            setUploading(false);
+        }
+    };
+
+    const handleEditRequest = (req) => {
+        setEditingRequestId(req.id);
+        const mappedReq = {
+            ...req,
+            bookingId: req.bookingId || 'manual',
+            realName: req.userName || req.realName || '',
+            phoneNumber: req.phoneNumber || ''
+        };
+        setFormData(mappedReq);
+        setPreviews(req.propertyImages || []);
+        setIsCreateModalOpen(true);
+    };
+
+    const handleDeleteRequest = async (requestId) => {
+        try {
+            await deleteRoommateRequest(requestId);
+        } catch (error) {
+            console.error(error);
+        }
+    };
+
+    const handleIgnoreRequest = async (requestId) => {
+        try {
+            await deleteDoc(doc(db, "chat_requests", requestId));
+        } catch (err) { console.error(err); }
     };
 
     const handleAcceptRequest = async (chatReq) => {
         try {
             await updateDoc(doc(db, "chat_requests", chatReq.id), { status: 'accepted' });
-
-            // Pass names to findOrCreateChat so they appear in Chats.jsx
             const chatId = await findOrCreateChat(
                 chatReq.senderId,
                 auth.currentUser.uid,
@@ -327,18 +510,6 @@ export default function RoommateMatching() {
         } catch (err) { console.error(err); }
     };
 
-    const handleStartChat = async (targetUserId, targetUserName = "Resident") => {
-        try {
-            const chatId = await findOrCreateChat(
-                auth.currentUser.uid,
-                targetUserId,
-                auth.currentUser.displayName || auth.currentUser.email.split('@')[0],
-                targetUserName
-            );
-            navigate('/messages');
-        } catch (error) { console.error(error); }
-    };
-
     const handleSendMessage = async (e) => {
         e.preventDefault();
         if (!newMessage.trim() || !activeChat) return;
@@ -351,12 +522,45 @@ export default function RoommateMatching() {
             setNewMessage('');
         } catch (error) { console.error(error); }
     };
+    
+    const handleLoadMore = async () => {
+        if (isMoreLoading) return;
+        if (displayLimit < filteredRequests.length) {
+            setDisplayLimit(prev => prev + 8);
+            return;
+        }
+        if (hasMore) {
+            setIsMoreLoading(true);
+            try {
+                const { requests: moreRequests, lastVisible: last } = await getRoommateRequestsPaginated(lastVisible, 24);
+                if (!moreRequests || moreRequests.length === 0) {
+                    setHasMore(false);
+                } else {
+                    setRequests(prev => [...prev, ...moreRequests]);
+                    setLastVisible(last);
+                    setDisplayLimit(prev => prev + 8);
+                    if (moreRequests.length < 24) setHasMore(false);
+                }
+            } catch (error) { console.error(error); }
+            finally { setIsMoreLoading(false); }
+        }
+    };
 
-    const filteredRequests = requests.filter(req =>
-        (req.location || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (req.propertyName || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (req.userName || '').toLowerCase().includes(searchQuery.toLowerCase())
-    );
+    const filteredRequests = requests.filter(req => {
+        const matchesSearch = (req.location || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+            (req.propertyName || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+            (req.userName || '').toLowerCase().includes(searchQuery.toLowerCase());
+            
+        // Hide own requests in Browse
+        const isNotOwn = req.userId !== auth.currentUser?.uid;
+        
+        return matchesSearch && isNotOwn;
+    });
+
+    const getSentStatus = (reqId) => {
+        const sr = sentRequests.find(s => s.requestId === reqId);
+        return sr ? sr.status : null;
+    };
 
     return (
         <div className="rm-container">
@@ -378,60 +582,222 @@ export default function RoommateMatching() {
             <div className="rm-tabs">
                 <button className={activeTab === 'browse' ? 'active' : ''} onClick={() => setActiveTab('browse')}>Browse</button>
                 {auth.currentUser && (
-                    <button className={activeTab === 'requests' ? 'active' : ''} onClick={() => setActiveTab('requests')}>
-                        Requests {chatRequests.length > 0 && <span className="req-count">{chatRequests.length}</span>}
-                    </button>
+                    <>
+                        <button className={activeTab === 'my-posts' ? 'active' : ''} onClick={() => setActiveTab('my-posts')}>Your Posts</button>
+                        <button className={activeTab === 'sent-requests' ? 'active' : ''} onClick={() => setActiveTab('sent-requests')}>Sent Requests</button>
+                        <button className={activeTab === 'requests' ? 'active' : ''} onClick={() => setActiveTab('requests')}>
+                            Received {chatRequests.length > 0 && <span className="req-count">{chatRequests.length}</span>}
+                        </button>
+                        <button className={activeTab === 'friends' ? 'active' : ''} onClick={() => setActiveTab('friends')}>
+                            Friends {friends.length > 0 && <span className="req-count friends-count">{friends.length}</span>}
+                        </button>
+                    </>
                 )}
             </div>
 
             <div className="rm-grid">
-                {activeTab === 'browse' ? (
-                    filteredRequests.map((req) => (
-                        <motion.div key={req.id} className="rm-card glass-panel" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
-                            <div className="rm-card-header">
-                                <div className="rm-avatar">
-                                    <img src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${req.userEmail}`} alt={req.userName} />
+                {activeTab === 'browse' && (
+                    loading ? (
+                        Array(6).fill(0).map((_, i) => (
+                            <div key={i} className="skeleton-card glass-card"></div>
+                        ))
+                    ) : filteredRequests.length > 0 ? (
+                        filteredRequests.slice(0, displayLimit).map((req) => {
+                            const status = getSentStatus(req.id || req.userId);
+                            return (
+                                <div key={req.id} className="rm-card-wrapper">
+                                    <PropertyCard
+                                        item={{ 
+                                            ...req, 
+                                            postType: 'roommate',
+                                            isPending: status === 'pending',
+                                            isAccepted: status === 'accepted'
+                                        }}
+                                        isFavorite={userFavorites.includes(req.id)}
+                                        onToggleFavorite={handleToggleFavorite}
+                                        onStartChat={handleConnectAction}
+                                    />
+                                    {status && (
+                                        <button 
+                                            className="rm-remove-overlay-btn" 
+                                            onClick={(e) => handleRemoveConnection(e, req.id || req.userId, status)}
+                                            style={status === 'pending' ? { background: 'rgba(100, 116, 139, 0.9)' } : {}}
+                                        >
+                                            {status === 'pending' ? <X size={16} /> : <Trash2 size={16} />}
+                                            {status === 'pending' ? 'Cancel' : 'Remove'}
+                                        </button>
+                                    )}
                                 </div>
-                                <div className="rm-user-info">
-                                    <h3>{req.userName}</h3>
-                                    <div className="rm-meta"><MapPin size={14} /> <span>{req.location}</span></div>
+                            );
+                        })
+                    ) : (
+                        <div className="empty-state bread-center">
+                            <SearchX size={64} />
+                            <h3>No residents found</h3>
+                            <p>Try searching another location.</p>
+                        </div>
+                    )
+                )}
+
+                {activeTab === 'my-posts' && (
+                    requests.filter(r => r.userId === auth.currentUser?.uid).length > 0 ? (
+                        requests.filter(r => r.userId === auth.currentUser?.uid).map((req) => (
+                            <div key={req.id} className="rm-owner-card-wrapper">
+                                <PropertyCard
+                                    item={{ ...req, postType: 'roommate' }}
+                                    isFavorite={userFavorites.includes(req.id)}
+                                    onToggleFavorite={handleToggleFavorite}
+                                    onStartChat={() => {}} 
+                                />
+                                <div className="owner-card-actions">
+                                    <button className="owner-edit-btn" onClick={() => handleEditRequest(req)} title="Edit Post">
+                                        <Pencil size={18} />
+                                    </button>
+                                    <button className="owner-delete-btn" onClick={() => handleDeleteRequest(req.id)} title="Delete Post">
+                                        <Trash2 size={18} />
+                                    </button>
                                 </div>
                             </div>
-                            {req.propertyImage && <img src={req.propertyImage} className="rm-card-image" alt="Room" />}
-                            <div className="rm-details">
-                                <div className="rm-detail-item"><Users size={16} /> <span>{req.sharingType} • {req.posterGender}</span></div>
-                                <div className="rm-detail-item"><Briefcase size={16} /> <span>{req.posterOccupation || 'Resident'}</span></div>
-                                <div className="rm-detail-item"><User size={16} /> <span>Seeking: {req.preferredGender}</span></div>
-                                <div className="rm-budget">{req.rent || 'Negotiable'}</div>
-                            </div>
-                            {req.amenities && <div className="rm-amenities-preview"><Home size={14} /> <span>{req.amenities}</span></div>}
-                            <p className="rm-property-name">@ {req.propertyName}</p>
-                            <p className="rm-description">{req.description}</p>
-                            <div className="rm-footer">
-                                {auth.currentUser && req.userId === auth.currentUser.uid ? (
-                                    <div className="owner-actions">
-                                        <button className="edit-btn" onClick={() => handleEditRequest(req)}><Play size={14} style={{ transform: 'rotate(180deg)' }} /> Edit</button>
-                                        <button className="delete-btn" onClick={() => handleDeleteRequest(req.id)}><Trash2 size={16} /></button>
-                                    </div>
-                                ) : (
-                                    <button className="rm-chat-btn" onClick={() => handleRequestChat(req)}><MessageSquare size={18} /> <span>Chat</span></button>
-                                )}
-                            </div>
-                        </motion.div>
-                    ))
-                ) : (
-                    <div className="rm-requests-list">
-                        {chatRequests.length === 0 ? <p className="no-requests bread-center">No pending requests.</p> :
-                            chatRequests.map(req => (
-                                <div key={req.id} className="request-strip glass-panel">
-                                    <div className="req-info"><strong>{req.senderName}</strong> wants to chat about <b>{req.propertyName}</b></div>
-                                    <div className="req-actions">
-                                        <button className="accept-btn" onClick={() => handleAcceptRequest(req)}><Check size={18} /> Approve</button>
-                                        <button className="ignore-btn">Ignore</button>
-                                    </div>
+                        ))
+                    ) : (
+                        <div className="empty-state bread-center">
+                            <h3>No posts yet</h3>
+                            <p>Share your stay and find your perfect roommate!</p>
+                        </div>
+                    )
+                )}
+
+                {activeTab === 'sent-requests' && (
+                    sentRequests.length === 0 ? <div className="empty-state bread-center"><h3>No sent requests</h3><p>Start connecting with people!</p></div> :
+                        sentRequests.map(sent => {
+                            const reqData = requests.find(r => (r.id === sent.requestId || r.userId === sent.requestId));
+                            if (!reqData) return null;
+                            return (
+                                <div key={sent.id} className="rm-card-wrapper">
+                                    <PropertyCard
+                                        item={{ 
+                                            ...reqData, 
+                                            postType: 'roommate',
+                                            isPending: sent.status === 'pending',
+                                            isAccepted: sent.status === 'accepted'
+                                        }}
+                                        isFavorite={userFavorites.includes(reqData.id)}
+                                        onToggleFavorite={handleToggleFavorite}
+                                        onStartChat={sent.status === 'accepted' ? handleConnectAction : null} 
+                                    />
+                                    <button 
+                                        className="rm-remove-overlay-btn" 
+                                        onClick={(e) => handleRemoveConnection(e, reqData.id || reqData.userId, sent.status)}
+                                        style={sent.status === 'pending' ? { background: 'rgba(100, 116, 139, 0.9)' } : {}}
+                                    >
+                                        {sent.status === 'pending' ? <X size={16} /> : <Trash2 size={16} />}
+                                        {sent.status === 'pending' ? 'Cancel Request' : 'Remove Connection'}
+                                    </button>
                                 </div>
-                            ))
-                        }
+                            );
+                        })
+                )}
+
+                {activeTab === 'requests' && (
+                    <div className="rm-requests-container" style={{ gridColumn: '1 / -1' }}>
+                        {chatRequests.length === 0 ? (
+                            <div className="empty-state bread-center">
+                                <Search size={64} opacity={0.3} />
+                                <h3>No connection requests yet</h3>
+                                <p>Your requests will appear here when someone wants to chat.</p>
+                            </div>
+                        ) : (
+                            <div className="rm-requests-grid">
+                                {chatRequests.map(req => (
+                                    <motion.div 
+                                        key={req.id} 
+                                        className="req-modern-card glass-panel"
+                                        initial={{ opacity: 0, x: -20 }}
+                                        animate={{ opacity: 1, x: 0 }}
+                                    >
+                                        <div className="req-card-left">
+                                            <div className="req-avatar">
+                                                {req.senderName?.charAt(0).toUpperCase() || 'U'}
+                                            </div>
+                                            <div className="req-details">
+                                                <h4>{req.senderName}</h4>
+                                                <p>Wants to chat about <span>{req.propertyName || 'their stay'}</span></p>
+                                            </div>
+                                        </div>
+                                        <div className="req-card-actions">
+                                            <button className="req-ignore-btn" onClick={() => handleIgnoreRequest(req.id)}>
+                                                <X size={18} />
+                                            </button>
+                                            <button className="req-accept-btn" onClick={() => handleAcceptRequest(req)}>
+                                                <Check size={18} /> Approve
+                                            </button>
+                                        </div>
+                                    </motion.div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                )}
+
+                {activeTab === 'friends' && (
+                    <div className="rm-friends-container" style={{ gridColumn: '1 / -1' }}>
+                        {friends.length === 0 ? (
+                            <div className="empty-state bread-center">
+                                <Search size={64} opacity={0.3} />
+                                <h3>No friends yet</h3>
+                                <p>Approve requests or get approved to see friends here!</p>
+                            </div>
+                        ) : (
+                            <div className="rm-friends-grid">
+                                {friends.map(friend => {
+                                    const friendName = friend.isSender ? friend.targetUserName : friend.senderName;
+                                    const friendId = friend.isSender ? friend.targetUserId : friend.senderId;
+                                    return (
+                                        <motion.div 
+                                            key={friend.id} 
+                                            className="friend-modern-card glass-panel"
+                                            initial={{ opacity: 0, scale: 0.95 }}
+                                            animate={{ opacity: 1, scale: 1 }}
+                                        >
+                                            <div className="friend-card-left">
+                                                <div className="friend-avatar">
+                                                    {friendName?.charAt(0).toUpperCase() || 'U'}
+                                                </div>
+                                                <div className="friend-details">
+                                                    <h4>{friendName}</h4>
+                                                    <p>Connected via <span>{friend.propertyName}</span></p>
+                                                </div>
+                                            </div>
+                                            <div className="friend-card-actions">
+                                                <button className="friend-chat-btn" onClick={() => handleStartChat(friendId, friendName)}>
+                                                    <MessageSquare size={16} /> Chat
+                                                </button>
+                                                <button 
+                                                    className={`friend-remove-btn ${friend.status === 'disconnected' ? 'add-mode' : ''}`} 
+                                                    onClick={() => handleToggleFriendStatus(friend.id, friend.status, friendId, friendName)}
+                                                >
+                                                    {friend.status === 'disconnected' ? 'Add Chat' : 'Remove Chat'}
+                                                </button>
+                                                <button 
+                                                    className="friend-permanent-remove-btn" 
+                                                    onClick={() => handlePermanentRemove(friend.id, friendId, friendName)}
+                                                >
+                                                    Remove Friend
+                                                </button>
+                                            </div>
+                                        </motion.div>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </div>
+                )}
+
+                {activeTab === 'browse' && (hasMore || displayLimit < filteredRequests.length) && filteredRequests.length > 0 && (
+                    <div className="load-more-vial rm-load-more">
+                        <button className="rm-submit-btn" style={{ maxWidth: '200px', margin: '0 auto' }} onClick={handleLoadMore} disabled={isMoreLoading}>
+                            {isMoreLoading ? 'Syncing...' : 'Load More People'}
+                        </button>
                     </div>
                 )}
             </div>
@@ -447,19 +813,19 @@ export default function RoommateMatching() {
                             <form onSubmit={handleCreateRequest} className="rm-form">
                                 <div className="rm-form-grid">
                                     <div className="rm-form-group">
-                                        <label>Full Name</label>
-                                        <input type="text" required placeholder="Name" value={formData.realName} onChange={(e) => setFormData({ ...formData, realName: e.target.value })} />
+                                        <label>Full Name <span style={{ color: '#ef4444' }}>*</span></label>
+                                        <input type="text" placeholder="Name" value={formData.realName} onChange={(e) => setFormData({ ...formData, realName: e.target.value })} />
                                     </div>
                                     <div className="rm-form-group">
-                                        <label>Phone (Admin Only)</label>
-                                        <input type="tel" required placeholder="Phone" value={formData.phoneNumber} onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })} />
+                                        <label>Phone <span style={{ color: '#ef4444' }}>*</span></label>
+                                        <input type="tel" placeholder="Phone" value={formData.phoneNumber} onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })} />
                                     </div>
                                     <div className="rm-form-group full-width">
-                                        <label>Your Stay</label>
+                                        <label>Your Stay <span style={{ color: '#ef4444' }}>*</span></label>
                                         <div className="premium-select-container">
                                             <div className={`premium-select-trigger ${openDropdown === 'booking' ? 'active' : ''}`} onClick={() => setOpenDropdown(openDropdown === 'booking' ? null : 'booking')}>
                                                 <span>{formData.bookingId === 'manual' ? "Other Location" : activeBookings.find(b => b.id === formData.bookingId)?.propertyName || 'My Stay'}</span>
-                                                <Play size={14} className="chevron-icon" style={{ transform: openDropdown === 'booking' ? 'rotate(-90deg)' : 'rotate(90deg)', transition: '0.3s' }} />
+                                                <ChevronDown size={18} className="chevron-icon" style={{ transform: openDropdown === 'booking' ? 'rotate(180deg)' : 'rotate(0deg)', transition: '0.3s' }} />
                                             </div>
                                             <AnimatePresence>
                                                 {openDropdown === 'booking' && (
@@ -474,8 +840,8 @@ export default function RoommateMatching() {
 
                                     {formData.bookingId === 'manual' && (
                                         <>
-                                            <div className="rm-form-group"><label>Property</label><input type="text" required value={formData.propertyName} onChange={(e) => setFormData({ ...formData, propertyName: e.target.value })} /></div>
-                                            <div className="rm-form-group"><label>Location</label><input type="text" required value={formData.location} onChange={(e) => setFormData({ ...formData, location: e.target.value })} /></div>
+                                            <div className="rm-form-group"><label>Property</label><input type="text" placeholder="Optional" value={formData.propertyName} onChange={(e) => setFormData({ ...formData, propertyName: e.target.value })} /></div>
+                                            <div className="rm-form-group"><label>Location</label><input type="text" placeholder="Optional" value={formData.location} onChange={(e) => setFormData({ ...formData, location: e.target.value })} /></div>
                                         </>
                                     )}
 
@@ -484,7 +850,7 @@ export default function RoommateMatching() {
                                         <div className="premium-select-container">
                                             <div className={`premium-select-trigger ${openDropdown === 'sharing' ? 'active' : ''}`} onClick={() => setOpenDropdown(openDropdown === 'sharing' ? null : 'sharing')}>
                                                 <span>{formData.sharingType}</span>
-                                                <Play size={14} className="chevron-icon" style={{ transform: openDropdown === 'sharing' ? 'rotate(-90deg)' : 'rotate(90deg)', transition: '0.3s' }} />
+                                                <ChevronDown size={18} className="chevron-icon" style={{ transform: openDropdown === 'sharing' ? 'rotate(180deg)' : 'rotate(0deg)', transition: '0.3s' }} />
                                             </div>
                                             <AnimatePresence>
                                                 {openDropdown === 'sharing' && (
@@ -496,27 +862,27 @@ export default function RoommateMatching() {
                                         </div>
                                     </div>
 
-                                    <div className="rm-form-group"><label>Occupation</label><input type="text" required value={formData.posterOccupation} onChange={(e) => setFormData({ ...formData, posterOccupation: e.target.value })} /></div>
+                                    <div className="rm-form-group"><label>Occupation <span style={{ color: '#ef4444' }}>*</span></label><input type="text" value={formData.posterOccupation} onChange={(e) => setFormData({ ...formData, posterOccupation: e.target.value })} /></div>
 
                                     <div className="rm-form-group">
-                                        <label>Your Gender</label>
+                                        <label>Your Gender <span style={{ color: '#ef4444' }}>*</span></label>
                                         <div className="premium-select-container">
-                                            <div className={`premium-select-trigger ${openDropdown === 'posterGender' ? 'active' : ''}`} onClick={() => setOpenDropdown(openDropdown === 'posterGender' ? null : 'posterGender')}><span>{formData.posterGender}</span><Play size={14} className="chevron-icon" style={{ transform: openDropdown === 'posterGender' ? 'rotate(-90deg)' : 'rotate(90deg)', transition: '0.3s' }} /></div>
+                                            <div className={`premium-select-trigger ${openDropdown === 'posterGender' ? 'active' : ''}`} onClick={() => setOpenDropdown(openDropdown === 'posterGender' ? null : 'posterGender')}><span>{formData.posterGender}</span><ChevronDown size={18} className="chevron-icon" style={{ transform: openDropdown === 'posterGender' ? 'rotate(180deg)' : 'rotate(0deg)', transition: '0.3s' }} /></div>
                                             <AnimatePresence>{openDropdown === 'posterGender' && <motion.div className="premium-select-options" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>{['Male', 'Female', 'Other'].map(opt => <div key={opt} className="premium-option" onClick={() => { setFormData({ ...formData, posterGender: opt }); setOpenDropdown(null); }}>{opt}</div>)}</motion.div>}</AnimatePresence>
                                         </div>
                                     </div>
 
                                     <div className="rm-form-group">
-                                        <label>Looking for</label>
+                                        <label>Looking for <span style={{ color: '#ef4444' }}>*</span></label>
                                         <div className="premium-select-container">
-                                            <div className={`premium-select-trigger ${openDropdown === 'preferredGender' ? 'active' : ''}`} onClick={() => setOpenDropdown(openDropdown === 'preferredGender' ? null : 'preferredGender')}><span>{formData.preferredGender}</span><Play size={14} className="chevron-icon" style={{ transform: openDropdown === 'preferredGender' ? 'rotate(-90deg)' : 'rotate(90deg)', transition: '0.3s' }} /></div>
+                                            <div className={`premium-select-trigger ${openDropdown === 'preferredGender' ? 'active' : ''}`} onClick={() => setOpenDropdown(openDropdown === 'preferredGender' ? null : 'preferredGender')}><span>{formData.preferredGender}</span><ChevronDown size={18} className="chevron-icon" style={{ transform: openDropdown === 'preferredGender' ? 'rotate(180deg)' : 'rotate(0deg)', transition: '0.3s' }} /></div>
                                             <AnimatePresence>{openDropdown === 'preferredGender' && <motion.div className="premium-select-options" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>{['Male', 'Female', 'Any'].map(opt => <div key={opt} className="premium-option" onClick={() => { setFormData({ ...formData, preferredGender: opt }); setOpenDropdown(null); }}>{opt}</div>)}</motion.div>}</AnimatePresence>
                                         </div>
                                     </div>
 
-                                    <div className="rm-form-group"><label>Qualities</label><input type="text" required value={formData.qualities} onChange={(e) => setFormData({ ...formData, qualities: e.target.value })} /></div>
-                                    <div className="rm-form-group"><label>Rent</label><input type="text" required value={formData.rent} onChange={(e) => setFormData({ ...formData, rent: e.target.value })} /></div>
-                                    <div className="rm-form-group full-width"><label>Amenities</label><input type="text" required value={formData.amenities} onChange={(e) => setFormData({ ...formData, amenities: e.target.value })} /></div>
+                                    <div className="rm-form-group"><label>Qualities</label><input type="text" value={formData.qualities} onChange={(e) => setFormData({ ...formData, qualities: e.target.value })} /></div>
+                                    <div className="rm-form-group"><label>Rent</label><input type="text" value={formData.rent} onChange={(e) => setFormData({ ...formData, rent: e.target.value })} /></div>
+                                    <div className="rm-form-group full-width"><label>Amenities</label><input type="text" value={formData.amenities} onChange={(e) => setFormData({ ...formData, amenities: e.target.value })} /></div>
 
                                     <div className="rm-form-group full-width">
                                         <label>Photos ({selectedFiles.length}/5)</label>
@@ -542,12 +908,44 @@ export default function RoommateMatching() {
 
             <AnimatePresence>
                 {isChatOpen && activeChat && (
-                    <motion.div className="rm-chat-window glass-panel" initial={{ y: 100, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 100, opacity: 0 }}>
-                        <div className="chat-header"><h3>Building Chat</h3><button onClick={() => setIsChatOpen(false)}><X size={20} /></button></div>
-                        <div className="chat-messages">
-                            {messages.map((msg, i) => <div key={i} className={`message ${msg.senderId === auth.currentUser.uid ? 'sent' : 'received'}`}><p>{msg.text}</p></div>)}
+                    <motion.div 
+                        className="floating-chat-container glass-card"
+                        initial={{ opacity: 0, y: 100, scale: 0.9 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: 100, scale: 0.9 }}
+                    >
+                        <div className="chat-header-mini">
+                            <div className="user-info-mini">
+                                <div className="status-dot-active"></div>
+                                <span>Quick Connect</span>
+                            </div>
+                            <button onClick={() => setIsChatOpen(false)}><X size={18} /></button>
                         </div>
-                        <form className="chat-input" onSubmit={handleSendMessage}><input type="text" placeholder="..." value={newMessage} onChange={(e) => setNewMessage(e.target.value)} /><button type="submit"><Send size={18} /></button></form>
+                        
+                        <div className="chat-messages-mini">
+                            {messages.length === 0 ? (
+                                <div className="empty-chat-mini">
+                                    <MessageSquare size={32} />
+                                    <p>Start your conversation...</p>
+                                </div>
+                            ) : (
+                                messages.map((m, i) => (
+                                    <div key={i} className={`msg-bubble-mini ${m.senderId === auth.currentUser?.uid ? 'sent' : 'received'}`}>
+                                        <p>{m.text}</p>
+                                    </div>
+                                ))
+                            )}
+                        </div>
+
+                        <form className="chat-input-mini" onSubmit={handleSendMessage}>
+                            <input 
+                                type="text" 
+                                placeholder="Type a message..." 
+                                value={newMessage}
+                                onChange={(e) => setNewMessage(e.target.value)}
+                            />
+                            <button type="submit"><Send size={18} /></button>
+                        </form>
                     </motion.div>
                 )}
             </AnimatePresence>

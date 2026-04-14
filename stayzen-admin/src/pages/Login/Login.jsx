@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import './Login.css';
 import { auth, db } from '../../firebase';
 import { signInWithEmailAndPassword, signOut, sendPasswordResetEmail } from 'firebase/auth';
@@ -12,8 +13,13 @@ const Login = ({ onLogin }) => {
     });
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
-    const [isForgotPassword, setIsForgotPassword] = useState(false);
     const [message, setMessage] = useState('');
+    const [isForgotPassword, setIsForgotPassword] = useState(false);
+    const location = useLocation();
+    const navigate = useNavigate();
+    
+    // Original path user was trying to access
+    const from = location.state?.from || "/dashboard";
 
     const handleChange = (e) => {
         const { name, value } = e.target;
@@ -58,12 +64,14 @@ const Login = ({ onLogin }) => {
                 localStorage.setItem('adminLoggedIn', 'true');
                 localStorage.setItem('adminEmail', user.email);
                 onLogin();
+                navigate(from, { replace: true });
             } else if (user.email === ADMIN_EMAIL) {
                 // If it's the master email but record missing, still allow but log it
                 console.log('👑 Admin verified via Master Email!');
                 localStorage.setItem('adminLoggedIn', 'true');
                 localStorage.setItem('adminEmail', user.email);
                 onLogin();
+                navigate(from, { replace: true });
             } else {
                 await signOut(auth);
                 throw new Error('Access Denied: Your account does not have administrator privileges.');

@@ -110,7 +110,7 @@
 .intel-nav-link.active {
     background: #fff;
     color: var(--primary);
-    box-shadow: 0 10px 25px rgba(26, 167, 156, 0.1);
+    box-shadow: 0 10px 25px rgba(69, 161, 148, 0.1);
 }
 
 .intel-nav-icon {

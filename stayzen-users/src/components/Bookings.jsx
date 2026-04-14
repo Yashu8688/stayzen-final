@@ -78,7 +78,7 @@ const Bookings = () => {
         }
 
         const options = {
-            key: "rzp_test_S5fEDvgiK3b2fh", // TEST MODE key
+            key: import.meta.env.VITE_RAZORPAY_KEY_ID,
             amount: amount * 100,
             currency: "INR",
             name: "StayZen",
@@ -86,18 +86,33 @@ const Bookings = () => {
             image: "https://i.imgur.com/3g7nmJC.png",
             handler: async function (response) {
                 try {
-                    await addPaymentRecord({
-                        bookingId: booking.id,
-                        userId: auth.currentUser.uid,
-                        amount: amount,
-                        paymentId: response.razorpay_payment_id,
-                        status: 'Completed',
-                        property: booking.propertyName,
-                        renterName: auth.currentUser.displayName || auth.currentUser.email,
-                        type: 'Online'
+                    const apiBase = import.meta.env.VITE_API_BASE_URL || "https://asia-south1-stayzen-dcc00.cloudfunctions.net";
+                    const VERIFY_URL = `${apiBase}/verifyRazorpayPayment`;
+                    
+                    const verifyRes = await fetch(VERIFY_URL, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            razorpay_order_id: response.razorpay_order_id,
+                            razorpay_payment_id: response.razorpay_payment_id,
+                            razorpay_signature: response.razorpay_signature,
+                            mode: "booking",
+                            bookingData: {
+                                ...booking,
+                                userId: auth.currentUser.uid,
+                                userName: auth.currentUser.displayName || auth.currentUser.email,
+                                paymentMethod: 'Razorpay'
+                            }
+                        })
                     });
-                    alert("Payment Successful! Your stay is now officially confirmed.");
-                    setActiveTab('Confirmed');
+
+                    const verifyData = await verifyRes.json();
+                    if (verifyData.verified) {
+                        alert("Payment Successful! Your stay is now officially confirmed.");
+                        setActiveTab('Confirmed');
+                    } else {
+                        throw new Error(verifyData.error || "Verification failed");
+                    }
                 } catch (error) {
                     console.error("Payment Record Error:", error);
                     alert("Payment successful but database update failed. Please contact support.");
@@ -107,7 +122,7 @@ const Bookings = () => {
                 name: auth.currentUser?.displayName || "User",
                 email: auth.currentUser?.email || ""
             },
-            theme: { color: "#1aa79c" }
+            theme: { color: "#45A194" }
         };
 
         if (!window.Razorpay) {
@@ -202,7 +217,7 @@ const Bookings = () => {
 
                                     <div className="ticket-actions-side">
                                         <div className="price-block">
-                                            <span className="p-label">{activeTab === 'Pending' ? 'Pay Advance' : 'Monthly Rent'}</span>
+                                            <span className="p-label">{activeTab === 'Pending' ? 'Pay Advance' : `${booking.rentType || 'Monthly'} Rent`}</span>
                                             <span className="p-val">{activeTab === 'Pending' ? (booking.advance && booking.advance !== '0' ? booking.advance : '₹1,000') : (booking.rent || booking.price)}</span>
                                         </div>
 
@@ -250,7 +265,7 @@ const Bookings = () => {
                                 </div>
                                 <h3>No {activeTab.toLowerCase()} bookings found</h3>
                                 <p>Ready to start your journey? Explore verified properties now.</p>
-                                <Link to="/explore" className="intel-empty-btn">
+                                <Link to="/" className="intel-empty-btn">
                                     Explore Verified Stays <ArrowRight size={18} />
                                 </Link>
                             </motion.div>

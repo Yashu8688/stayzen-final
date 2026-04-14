@@ -41,95 +41,89 @@
     box-shadow: 0 12px 20px -3px rgba(0, 0, 0, 0.1);
 }
 
-.ps-card-image-slider {
-    height: 220px;
+.ps-card-image-scroll {
+    height: 240px;
     position: relative;
     overflow: hidden;
-    background: #f8fafc;
+    background: #f1f5f9;
 }
 
-.ps-slider-blur {
-    position: absolute;
-    top: -10px;
-    left: -10px;
-    right: -10px;
-    bottom: -10px;
-    background-size: cover;
-    background-position: center;
-    filter: blur(15px) brightness(0.85);
-    opacity: 0.5;
-    z-index: 1;
-}
-
-.ps-slider-content {
+.ps-scroll-container {
+    display: flex;
     width: 100%;
     height: 100%;
-    background-size: contain;
-    background-position: center;
-    background-repeat: no-repeat;
-    transition: background-image 0.4s ease-in-out;
-    position: relative;
-    z-index: 2;
 }
 
-.ps-slider-btn {
+.ps-scroll-image {
+    flex: 0 0 100%;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.ps-slider-overlay-elements {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 10;
+}
+
+.ps-slider-overlay-elements * {
+    pointer-events: auto;
+}
+
+.ps-nav-btn {
     position: absolute;
     top: 50%;
     transform: translateY(-50%);
-    background: rgba(255, 255, 255, 0.9);
-    color: #1f2937;
+    background: rgba(0, 0, 0, 0.3);
+    color: white;
     border: none;
-    width: 32px;
-    height: 32px;
+    width: 28px;
+    height: 28px;
     border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    backdrop-filter: blur(4px);
     opacity: 0;
-    transition: all 0.2s ease;
-    z-index: 10;
+    transition: all 0.3s ease;
 }
 
-.ps-card:hover .ps-slider-btn {
+.ps-card:hover .ps-nav-btn {
     opacity: 1;
 }
 
-.ps-slider-btn:hover {
-    background: white;
+.ps-nav-btn:hover {
+    background: rgba(0, 0, 0, 0.6);
     scale: 1.1;
 }
 
-.ps-slider-btn.prev {
-    left: 12px;
-}
+.ps-nav-btn.prev { left: 10px; }
+.ps-nav-btn.next { right: 10px; }
 
-.ps-slider-btn.next {
-    right: 12px;
-}
-
-.ps-slider-dots {
+.ps-image-dots {
     position: absolute;
     bottom: 12px;
     left: 50%;
     transform: translateX(-50%);
     display: flex;
-    gap: 6px;
-    z-index: 10;
+    gap: 4px;
 }
 
-.ps-dot {
+.ps-indicator-dot {
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.5);
-    transition: all 0.2s;
+    background: rgba(255, 255, 255, 0.4);
+    cursor: pointer;
+    transition: all 0.3s ease;
 }
 
-.ps-dot.active {
+.ps-indicator-dot.active {
     background: white;
-    width: 18px;
+    width: 16px;
     border-radius: 10px;
 }
 

@@ -19,7 +19,7 @@ import {
 import './DashboardLayout.css';
 import logoImg from '../../assets/logo.jpg';
 import { db } from '../../firebase';
-import { collection, query, where, onSnapshot, updateDoc, doc } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, updateDoc, doc, writeBatch } from 'firebase/firestore';
 
 const DashboardLayout = ({ onLogout }) => {
     const location = useLocation();
@@ -40,21 +40,37 @@ const DashboardLayout = ({ onLogout }) => {
     };
 
     React.useEffect(() => {
+        // Query both 'admin' specific and 'global' system notifications
+        console.log("DEBUG: Initializing notification listener for admin/global...");
         const notifQuery = query(
             collection(db, 'notifications'),
-            where('targetId', '==', 'admin')
+            where('targetId', 'in', ['admin', 'global'])
         );
 
         const unsubscribe = onSnapshot(notifQuery, (snapshot) => {
-            const notifs = snapshot.docs.map(doc => ({
-                id: doc.id,
-                ...doc.data()
-            })).sort((a, b) => {
+            console.log(`DEBUG: Notification snapshot received. Count: ${snapshot.size}`);
+            const notifs = snapshot.docs.map(doc => {
+                const data = doc.data();
+                return {
+                    id: doc.id,
+                    ...data,
+                    // Standardize: ensure both status and read fields are interpreted correctly
+                    status: data.status || (data.read === true ? 'read' : 'unread'),
+                    read: data.read !== undefined ? data.read : (data.status === 'read'),
+                    createdAt: data.createdAt
+                };
+            }).sort((a, b) => {
                 const dateA = a.createdAt ? new Date(a.createdAt) : new Date(0);
                 const dateB = b.createdAt ? new Date(b.createdAt) : new Date(0);
                 return dateB - dateA;
             });
+            console.log("DEBUG: Processed notifications (sorted):", notifs.length);
             setNotifications(notifs);
+        }, (error) => {
+            console.error("CRITICAL: Notification Sync Error:", error);
+            if (error.code === 'failed-precondition') {
+                console.error("ERROR: Likely missing a composite index for 'targetId IN [...]' and 'orderBy createdAt'.");
+            }
         });
 
         return () => unsubscribe();
@@ -73,10 +89,29 @@ const DashboardLayout = ({ onLogout }) => {
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
-    const markAllAsRead = async () => {
-        const unread = notifications.filter(n => n.status === 'unread');
-        for (const n of unread) {
-            await updateDoc(doc(db, 'notifications', n.id), { status: 'read' });
+    const handleMarkAllRead = async () => {
+        try {
+            const unread = notifications.filter(n => !n.read);
+            if (unread.length === 0) return;
+
+            const batch = writeBatch(db);
+            unread.forEach(n => {
+                const notifRef = doc(db, 'notifications', n.id);
+                batch.update(notifRef, { read: true, status: 'read' });
+            });
+            await batch.commit();
+            setIsNotifOpen(false);
+        } catch (error) {
+            console.error("Error marking all as read:", error);
+        }
+    };
+
+    const handleMarkAsRead = async (id) => {
+        try {
+            const notifRef = doc(db, 'notifications', id);
+            await updateDoc(notifRef, { read: true, status: 'read' });
+        } catch (error) {
+            console.error("Error marking notification as read:", error);
         }
     };
 
@@ -119,11 +154,15 @@ const DashboardLayout = ({ onLogout }) => {
                                 <div className="notif-dropdown">
                                     <div className="notif-header">
                                         <h3>Notifications</h3>
-                                        {unreadCount > 0 && <button onClick={markAllAsRead}>Mark all as read</button>}
+                                        {unreadCount > 0 && <button onClick={handleMarkAllRead}>Mark all as read</button>}
                                     </div>
                                     <div className="notif-list">
                                         {notifications.length > 0 ? notifications.map(n => (
-                                            <div key={n.id} className={`notif-item ${n.status === 'unread' ? 'unread' : ''}`}>
+                                            <div 
+                                                key={n.id} 
+                                                className={`notif-item ${!n.read ? 'unread' : ''}`}
+                                                onClick={() => handleMarkAsRead(n.id)}
+                                            >
                                                 <div className="notif-icon-circle">
                                                     <Bell size={14} />
                                                 </div>

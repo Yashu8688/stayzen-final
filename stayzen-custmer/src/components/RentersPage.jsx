@@ -2,7 +2,7 @@ import React from 'react';
 import {
     IoSearchOutline, IoAddOutline, IoEllipsisHorizontalOutline,
     IoMailOutline, IoCallOutline, IoTrashOutline,
-    IoCreateOutline, IoCloseOutline, IoWalletOutline, IoReceiptOutline
+    IoCreateOutline, IoCloseOutline, IoWalletOutline, IoReceiptOutline, IoCardOutline
 } from 'react-icons/io5';
 import './renters.css';
 import { db } from '../firebase';
@@ -80,7 +80,10 @@ export default function RentersPage({ userId }) {
         unit: '',
         rentAmount: '',
         paidAmount: 0,
-        paymentType: 'Online'
+        paymentType: 'Online',
+        bankAccount: '',
+        ifscCode: '',
+        bankName: ''
     });
 
     const handleAddRenter = async () => {
@@ -105,7 +108,10 @@ export default function RentersPage({ userId }) {
                 unit: '',
                 rentAmount: '',
                 paidAmount: 0,
-                paymentType: 'Online'
+                paymentType: 'Online',
+                bankAccount: '',
+                ifscCode: '',
+                bankName: ''
             });
         } catch (error) {
             console.error("Error adding renter:", error);
@@ -288,7 +294,7 @@ export default function RentersPage({ userId }) {
                             <tr>
                                 <th>Renter</th>
                                 <th>Property & Room</th>
-                                <th>Monthly Rent</th>
+                                <th>Rent Amount</th>
                                 <th>Paid</th>
                                 <th>Balance</th>
                                 <th>Status</th>
@@ -430,13 +436,52 @@ export default function RentersPage({ userId }) {
                                 </div>
 
                                 <div className="rn-form-group">
-                                    <label>MONTHLY RENT (₹) *</label>
+                                    <label>RENT AMOUNT (₹) *</label>
                                     <input
                                         type="number"
                                         className="rn-form-input"
                                         value={newRenter.rentAmount}
                                         onChange={(e) => setNewRenter({ ...newRenter, rentAmount: e.target.value })}
                                         placeholder="5000"
+                                    />
+                                </div>
+                                
+                                <div className="rn-form-group" style={{ gridColumn: 'span 2' }}>
+                                    <label style={{ color: '#1aa79c', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                        <IoCardOutline /> TENANT BANK DETAILS (FOR REFUNDS)
+                                    </label>
+                                </div>
+
+                                <div className="rn-form-group">
+                                    <label>BANK ACCOUNT NUMBER</label>
+                                    <input
+                                        type="text"
+                                        className="rn-form-input"
+                                        value={newRenter.bankAccount}
+                                        onChange={(e) => setNewRenter({ ...newRenter, bankAccount: e.target.value })}
+                                        placeholder="Account Number"
+                                    />
+                                </div>
+
+                                <div className="rn-form-group">
+                                    <label>IFSC CODE</label>
+                                    <input
+                                        type="text"
+                                        className="rn-form-input"
+                                        value={newRenter.ifscCode}
+                                        onChange={(e) => setNewRenter({ ...newRenter, ifscCode: e.target.value.toUpperCase() })}
+                                        placeholder="e.g. SBIN0001234"
+                                    />
+                                </div>
+
+                                <div className="rn-form-group" style={{ gridColumn: 'span 2' }}>
+                                    <label>BANK NAME</label>
+                                    <input
+                                        type="text"
+                                        className="rn-form-input"
+                                        value={newRenter.bankName}
+                                        onChange={(e) => setNewRenter({ ...newRenter, bankName: e.target.value })}
+                                        placeholder="e.g. HDFC Bank"
                                     />
                                 </div>
                             </div>
@@ -542,7 +587,7 @@ export default function RentersPage({ userId }) {
                                 </div>
 
                                 <div className="rn-form-group">
-                                    <label>Adjust Monthly Rent (₹)</label>
+                                    <label>Adjust Rent Amount (₹)</label>
                                     <div className="input-with-icon">
                                         <input
                                             type="number"
@@ -552,7 +597,7 @@ export default function RentersPage({ userId }) {
                                             placeholder="Monthly rent amount"
                                         />
                                     </div>
-                                    <p className="input-hint">Update this only if monthly rent has changed.</p>
+                                    <p className="input-hint">Update this only if rent amount has changed.</p>
                                 </div>
                             </div>
                         </div>
@@ -597,7 +642,7 @@ export default function RentersPage({ userId }) {
                             marginBottom: '20px'
                         }}>
                             {[
-                                { label: 'Monthly Rent', value: `₹${Number(selectedRenterForHistory.rentAmount).toLocaleString()}`, color: '#334155' },
+                                { label: 'Rent Amount', value: `₹${Number(selectedRenterForHistory.rentAmount).toLocaleString()}`, color: '#334155' },
                                 { label: 'Advance Paid', value: `₹${Number(selectedRenterForHistory.deposit || 0).toLocaleString()}`, color: '#10b981' },
                                 { label: 'Total Paid', value: `₹${Number(selectedRenterForHistory.paidAmount).toLocaleString()}`, color: '#10b981' },
                                 {

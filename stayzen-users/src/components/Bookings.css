@@ -1,7 +1,7 @@
 /* Modern Styling for StayZen Bookings */
 :root {
-    --sz-primary: #1aa79c;
-    --sz-primary-glow: rgba(26, 167, 156, 0.2);
+    --sz-primary: #45A194;
+    --sz-primary-glow: rgba(69, 161, 148, 0.2);
     --sz-secondary: #0f172a;
     --sz-accent: #f59e0b;
     --sz-bg: #f8fafc;
@@ -13,28 +13,31 @@
 
 /* Premium Header - Clean Version */
 .intel-dashboard.bookings-view {
-    padding-top: 40px;
+    padding: 20px 0 100px 0;
+    min-height: 100vh;
+    background: #fdfdfd;
 }
 
 /* Content Wrapper */
 .intel-content-wrapper {
-    max-width: 1000px;
-    margin: 0 auto;
-    padding: 0 20px;
+    width: 100%;
+    margin: 0;
+    padding: 0 40px;
     position: relative;
     z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
 }
 
 /* Modern Tabs */
 .intel-tabs-container {
-    padding: 6px;
-    border-radius: 16px;
+    padding: 4px;
+    border-radius: 14px;
     background: #f1f5f9;
-    margin-bottom: 40px;
+    margin-bottom: 48px;
     display: inline-flex;
-    left: 50%;
-    transform: translateX(-50%);
-    position: relative;
+    margin-top: 20px;
 }
 
 .intel-tabs {
@@ -64,7 +67,7 @@
 }
 
 .intel-tab-btn:hover:not(.active) {
-    background: rgba(26, 167, 156, 0.05);
+    background: rgba(69, 161, 148, 0.05);
     color: var(--sz-primary);
 }
 
@@ -73,6 +76,8 @@
     display: flex;
     flex-direction: column;
     gap: 24px;
+    width: 100%;
+    max-width: 1200px;
 }
 
 /* Digital Ticket Concept Card */
@@ -234,13 +239,13 @@
 .ticket-actions-side {
     width: 260px;
     padding: 24px;
-    background: #fafafa;
+    background: #fcfcfc;
     display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: center;
     text-align: center;
-    border-left: 1px solid transparent;
+    border-left: 1px solid #f1f5f9;
 }
 
 .price-block {
@@ -344,10 +349,14 @@
 /* Empty State */
 .intel-empty-state {
     text-align: center;
-    padding: 80px 40px;
-    background: white;
-    border-radius: 32px;
-    border: 1px solid var(--sz-border);
+    padding: 180px 40px;
+    background: transparent;
+    border: none;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
 }
 
 .empty-icon-circle {

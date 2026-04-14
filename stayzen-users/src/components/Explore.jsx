@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import {
     Search,
@@ -21,6 +21,7 @@ import {
     SlidersHorizontal
 } from 'lucide-react';
 import { auth, db } from '../firebase';
+import { collection, query, where, onSnapshot, addDoc } from 'firebase/firestore';
 import {
     subscribeToPosts,
     getPostsPaginated,
@@ -28,7 +29,8 @@ import {
     subscribeToUserFavorites,
     findOrCreateChat,
     subscribeToMessages,
-    sendMessage
+    sendMessage,
+    subscribeToRoommateRequests
 } from '../services/dataService';
 import { motion, AnimatePresence } from 'framer-motion';
 import PropertyModal from './PropertyModal';
@@ -55,6 +57,9 @@ const Explore = () => {
     const [lastVisible, setLastVisible] = useState(null);
     const [isMoreLoading, setIsMoreLoading] = useState(false);
     const [hasMore, setHasMore] = useState(true);
+    const [displayLimit, setDisplayLimit] = useState(8);
+    const [bgIndex, setBgIndex] = useState(0);
+    const [sentRequests, setSentRequests] = useState([]);
 
     // Advanced Filter States
     const [isFilterOpen, setIsFilterOpen] = useState(false);
@@ -69,6 +74,122 @@ const Explore = () => {
         amenities: []
     });
 
+    const heroImages = [
+        'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1600&q=80',
+        'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=1600&q=80',
+        'https://images.unsplash.com/photo-1493809842364-78817add7ffb?auto=format&fit=crop&w=1600&q=80',
+        'https://images.unsplash.com/photo-1580587771525-78b9dba3b914?auto=format&fit=crop&w=1600&q=80',
+        'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=1600&q=80'
+    ];
+
+    const getDistance = (lat1, lon1, lat2, lon2) => {
+        const R = 6371;
+        const dLat = (lat2 - lat1) * Math.PI / 180;
+        const dLon = (lon2 - lon1) * Math.PI / 180;
+        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    };
+
+    const extractCoords = (url) => {
+        if (!url || typeof url !== 'string') return null;
+        const match = url.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+        return match ? { lat: parseFloat(match[1]), lng: parseFloat(match[2]) } : null;
+    };
+
+    const filteredProperties = useMemo(() => {
+        return properties.filter(item => {
+            const isRoommatePost = item.postType === 'roommate' || 
+                                  (item.type && item.type.toLowerCase().includes('roommate')) ||
+                                  !!item.posterGender || !!item.preferredGender;
+
+            const isOwnPost = auth.currentUser && item.userId === auth.currentUser.uid;
+
+            const matchesCategory =
+                (activeCategory === 'All' && !isRoommatePost) ||
+                (activeCategory === 'Roommate Matching' && isRoommatePost) ||
+                (activeCategory !== 'All' && activeCategory !== 'Roommate Matching' && !isRoommatePost &&
+                    ((item.type || item.propertyType || '').toLowerCase().includes(activeCategory.toLowerCase()))) ||
+                (activeCategory === 'Rooms' && !isRoommatePost && item.propertyType === 'Room');
+            
+            const matchesSearch = (item.name || item.propertyName || '').toLowerCase().includes(searchTerm.toLowerCase()) || (item.location || '').toLowerCase().includes(searchTerm.toLowerCase());
+
+            // Price Matching (Robust)
+            let matchesPrice = true;
+            if (filterConfig.priceRange < 190000) { // Max is effectively "Any"
+                const rawPrice = item.dailyRent || item.monthlyRent || item.rent || item.price || item.rentAmount || 0;
+                const numericPrice = typeof rawPrice === 'string' ? parseInt(rawPrice.replace(/[^0-9]/g, '')) : Number(rawPrice);
+                matchesPrice = !numericPrice || numericPrice <= filterConfig.priceRange;
+            }
+
+            // BHK Matching (Robust)
+            const bhkVal = (item.bhkType || item.unitType || item.bhk || '').toString().toLowerCase();
+            const filterBHK = filterConfig.bhk.toLowerCase();
+            const matchesBHK = filterConfig.bhk === 'All' || 
+                bhkVal.includes(filterBHK) || 
+                (filterBHK.includes('bhk') && bhkVal.includes(filterBHK.replace(' bhk', '')));
+
+            // Sharing Matching (Robust)
+            const sharingVal = (item.roomType || item.sharingType || item.sharing || '').toString().toLowerCase();
+            const filterSharing = filterConfig.sharing.toLowerCase();
+            
+            let sharingKeywords = [filterSharing];
+            if (filterSharing === 'private') sharingKeywords = ['private', 'single', '1 sharing', '1member'];
+            if (filterSharing === '2 sharing') sharingKeywords = ['2 sharing', 'double', '2member', 'two'];
+            if (filterSharing === '3 sharing') sharingKeywords = ['3 sharing', 'triple', '3member', 'three'];
+            if (filterSharing === '4 sharing') sharingKeywords = ['4 sharing', 'quad', '4member', 'four'];
+
+            const matchesSharing = filterConfig.sharing === 'All' || 
+                sharingKeywords.some(kw => sharingVal.includes(kw));
+
+            // Gender Matching (Robust)
+            const genderVal = (item.gender || item.preference || item.posterGender || item.preferredGender || '').toString().toLowerCase();
+            const filterGender = filterConfig.gender.toLowerCase();
+            let genderKeywords = [filterGender];
+            if (filterGender === 'boys') genderKeywords = ['boy', 'male', 'men', 'gents'];
+            if (filterGender === 'girls') genderKeywords = ['girl', 'female', 'women', 'ladies'];
+            if (filterGender === 'co-living') genderKeywords = ['any', 'both', 'co-living', 'mixed'];
+            
+            const matchesGender = filterConfig.gender === 'All' || 
+                genderKeywords.some(kw => genderVal.includes(kw));
+
+            // Furnishing & Distance
+            const matchesFurnishing = filterConfig.furnishing === 'All' ||
+                (item.furnishing || item.furnishingType || '').toString().toLowerCase().includes(filterConfig.furnishing.toLowerCase());
+
+            let matchesDistance = true;
+            if (isDistanceFilterActive && userLocation) {
+                const propertyCoords = item.latitude && item.longitude ? { lat: Number(item.latitude), lng: Number(item.longitude) } : extractCoords(item.locationLink);
+                if (propertyCoords) matchesDistance = getDistance(userLocation.lat, userLocation.lng, propertyCoords.lat, propertyCoords.lng) <= 15;
+                else matchesDistance = false;
+            }
+
+            const matchesAmenities = filterConfig.amenities.length === 0 ||
+                filterConfig.amenities.every(filterAmenity => {
+                    const amRef = (item.amenities || []).toString().toLowerCase();
+                    const am = filterAmenity.toLowerCase();
+                    
+                    // Smart Matching for variations
+                    if (am === 'ac') return amRef.includes('ac') || amRef.includes('air conditioning');
+                    if (am === 'wifi') return amRef.includes('wifi') || amRef.includes('internet');
+                    if (am === 'food') return amRef.includes('food') || amRef.includes('meals') || amRef.includes('breakfast');
+                    if (am === 'parking') return amRef.includes('parking') || amRef.includes('bike') || amRef.includes('car');
+                    if (am === 'geyser') return amRef.includes('geyser') || amRef.includes('hot water');
+                    
+                    return amRef.includes(am);
+                });
+
+            return !isOwnPost && matchesCategory && matchesSearch && matchesDistance && matchesPrice &&
+                matchesBHK && matchesSharing && matchesGender && matchesFurnishing && matchesAmenities;
+        });
+    }, [properties, activeCategory, searchTerm, isDistanceFilterActive, userLocation, filterConfig]);
+
+    // Reset active category when navigating to the root Explore page via NavLink
+    useEffect(() => {
+        if (location.pathname === '/' && !location.search) {
+            setActiveCategory('All'); 
+        }
+    }, [location.pathname]);
+
     useEffect(() => {
         const handleOpenProperty = (e) => {
             if (auth.currentUser) setSelectedProperty(e.detail);
@@ -79,68 +200,178 @@ const Explore = () => {
     }, []);
 
     useEffect(() => {
-        const fetchInitialPosts = async () => {
-            try {
-                const { posts, lastVisible: last } = await getPostsPaginated(null, 12);
-                setProperties(posts);
-                setLastVisible(last);
-                setLoading(false);
-                if (posts.length < 12) setHasMore(false);
-            } catch (error) {
-                console.error("Initial Fetch Error:", error);
-                setLoading(false);
-            }
+        setLoading(true);
+        // Unified data bridge
+        let propertyData = [];
+        let roommateData = [];
+
+        const updateUnifiedState = () => {
+            const combined = [...propertyData, ...roommateData];
+            
+            // Deduplicate by ID to prevent posts showing twice if they exist in both collections
+            const seenIds = new Set();
+            const uniqueItems = combined.filter(item => {
+                const id = item.id || item.originalId;
+                if (!id || seenIds.has(id)) return false;
+                seenIds.add(id);
+                return true;
+            });
+
+            const sorted = uniqueItems.sort((a, b) => {
+                const dateA = a.createdAt ? new Date(a.createdAt) : new Date(0);
+                const dateB = b.createdAt ? new Date(b.createdAt) : new Date(0);
+                return dateB - dateA;
+            });
+            setProperties(sorted);
         };
-        fetchInitialPosts();
+
+        const unsubscribePosts = subscribeToPosts((data, lastDoc) => {
+            propertyData = data;
+            setLastVisible(lastDoc);
+            updateUnifiedState();
+            setLoading(false);
+            if (data.length < 50 && roommateData.length === 0) setHasMore(false);
+        }, 50);
+
+        const unsubscribeRoommates = subscribeToRoommateRequests((data) => {
+            roommateData = data.map(r => ({ ...r, postType: 'roommate' }));
+            updateUnifiedState();
+        }, 30);
 
         let unsubscribeFavs = () => { };
+        let unsubscribeChatRequests = () => { };
+
         if (auth.currentUser) {
             unsubscribeFavs = subscribeToUserFavorites(auth.currentUser.uid, (data) => {
                 const favIds = data.map(f => f.propertyId);
                 setUserFavorites(favIds);
             });
+
+            // Subscribe to sent chat requests to track status
+            const sentQ = query(
+                collection(db, "chat_requests"),
+                where("senderId", "==", auth.currentUser.uid)
+            );
+            unsubscribeChatRequests = onSnapshot(sentQ, (snapshot) => {
+                setSentRequests(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+            });
         }
-        return () => unsubscribeFavs();
+        return () => {
+            unsubscribePosts();
+            unsubscribeRoommates();
+            unsubscribeFavs();
+            unsubscribeChatRequests();
+        };
     }, []);
 
-    const handleLoadMore = async () => {
-        if (isMoreLoading || !hasMore) return;
-        setIsMoreLoading(true);
-        try {
-            const { posts, lastVisible: last } = await getPostsPaginated(lastVisible, 12);
-            if (posts.length === 0) setHasMore(false);
-            else {
-                setProperties(prev => [...prev, ...posts]);
-                setLastVisible(last);
-                if (posts.length < 12) setHasMore(false);
-            }
-        } catch (error) { console.error("Load More Error:", error); }
-        finally { setIsMoreLoading(false); }
-    };
+    const handleLoadMore = useCallback(async () => {
+        if (isMoreLoading) return;
+        if (displayLimit < filteredProperties.length) {
+            setDisplayLimit(prev => prev + 8);
+            return;
+        }
+        if (hasMore) {
+            setIsMoreLoading(true);
+            try {
+                const { posts, lastVisible: last } = await getPostsPaginated(lastVisible, 24);
+                if (!posts || posts.length === 0) {
+                    setHasMore(false);
+                } else {
+                    setProperties(prev => [...prev, ...posts]);
+                    setLastVisible(last);
+                    setDisplayLimit(prev => prev + 8);
+                    if (posts.length < 24) setHasMore(false);
+                }
+            } catch (error) { console.error("Load More Error:", error); }
+            finally { setIsMoreLoading(false); }
+        }
+    }, [isMoreLoading, hasMore, lastVisible, displayLimit, filteredProperties.length]);
 
-    const handleToggleFavorite = async (e, prop) => {
+    const handleToggleFavorite = useCallback(async (e, prop) => {
         e.stopPropagation();
-        if (!auth.currentUser) return navigate('/auth');
+        if (!auth.currentUser) return navigate('/auth', { state: { from: window.location.pathname } });
         try { await toggleFavorite(auth.currentUser.uid, prop); }
         catch (error) { console.error("Error toggling favorite:", error); }
-    };
+    }, [navigate]);
 
-    const handleStartChat = async (targetUserId, targetUserName) => {
-        if (!auth.currentUser) return navigate('/auth');
+    const handleStartChat = useCallback(async (targetUserId, targetUserName) => {
+        if (!auth.currentUser) return navigate('/auth', { state: { from: window.location.pathname } });
+        
+        // Find if it's a roommate post and check status
+        const item = properties.find(p => p.userId === targetUserId);
+        const isRoommate = item && (item.postType === 'roommate' || (item.type || '').toLowerCase().includes('roommate'));
+        
+        if (isRoommate) {
+            const requestId = item.id || item.originalId || targetUserId;
+            const sr = sentRequests.find(s => s.requestId === requestId);
+            
+            if (sr) {
+                if (sr.status === 'accepted') {
+                    // Already accepted, open chat
+                    const chatId = await findOrCreateChat(auth.currentUser.uid, targetUserId, auth.currentUser.displayName, targetUserName);
+                    setActiveChat(chatId);
+                    setIsChatOpen(true);
+                } else {
+                    // Pending, do nothing (button disabled in PropertyCard)
+                    return;
+                }
+            } else {
+                // No request yet, send one
+                try {
+                    await addDoc(collection(db, "chat_requests"), {
+                        requestId: requestId,
+                        senderId: auth.currentUser.uid,
+                        senderName: auth.currentUser.displayName || auth.currentUser.email.split('@')[0],
+                        targetUserId: targetUserId,
+                        targetUserName: targetUserName,
+                        propertyName: item.propertyName || item.name || 'Property',
+                        status: 'pending',
+                        createdAt: new Date().toISOString()
+                    });
+                    alert("Connection request sent!");
+                } catch (error) { console.error("Error sending request:", error); }
+            }
+        } else {
+            // Regular property, direct chat allowed
+            try {
+                const chatId = await findOrCreateChat(auth.currentUser.uid, targetUserId, auth.currentUser.displayName, targetUserName);
+                setActiveChat(chatId);
+                setIsChatOpen(true);
+            } catch (error) { console.error("Error starting chat:", error); }
+        }
+    }, [navigate, sentRequests, properties]);
+
+    useEffect(() => {
+        if (isChatOpen && activeChat) {
+            const unsub = subscribeToMessages(activeChat, (data) => {
+                setMessages(data);
+            });
+            return () => unsub();
+        }
+    }, [isChatOpen, activeChat]);
+
+    const handleSendMessage = async (e) => {
+        e.preventDefault();
+        if (!newMessage.trim() || !activeChat || !auth.currentUser) return;
         try {
-            const chatId = await findOrCreateChat(auth.currentUser.uid, targetUserId);
-            setActiveChat(chatId);
-            setIsChatOpen(true);
-        } catch (error) { console.error("Error starting chat:", error); }
+            await sendMessage(activeChat, {
+                text: newMessage,
+                senderId: auth.currentUser.uid,
+                participants: activeChat.split('_')
+            });
+            setNewMessage('');
+        } catch (error) {
+            console.error("Error sending message:", error);
+        }
     };
 
-    const categories = [
+    const categories = useMemo(() => [
         { name: 'All', icon: <Compass size={18} /> },
         { name: 'Apartment', icon: <Building2 size={18} /> },
         { name: 'PG', icon: <Hotel size={18} /> },
         { name: 'Rooms', icon: <Home size={18} /> },
         { name: 'Roommate Matching', icon: <Users size={18} /> },
-    ];
+    ], []);
 
     const getFilterSummary = () => {
         if (activeCategory === 'All' && filterConfig.bhk === 'All' && filterConfig.sharing === 'All' && filterConfig.priceRange >= 200000 && !filterConfig.location) {
@@ -168,78 +399,6 @@ const Explore = () => {
         );
     };
 
-    const getDistance = (lat1, lon1, lat2, lon2) => {
-        const R = 6371;
-        const dLat = (lat2 - lat1) * Math.PI / 180;
-        const dLon = (lon2 - lon1) * Math.PI / 180;
-        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    };
-
-    const extractCoords = (url) => {
-        if (!url || typeof url !== 'string') return null;
-        const match = url.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
-        return match ? { lat: parseFloat(match[1]), lng: parseFloat(match[2]) } : null;
-    };
-
-    // Hero Slider State
-    const [bgIndex, setBgIndex] = useState(0);
-    const heroImages = [
-        'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1600&q=80',
-        'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=1600&q=80',
-        'https://images.unsplash.com/photo-1493809842364-78817add7ffb?auto=format&fit=crop&w=1600&q=80',
-        'https://images.unsplash.com/photo-1580587771525-78b9dba3b914?auto=format&fit=crop&w=1600&q=80',
-        'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=1600&q=80'
-    ];
-
-    useEffect(() => {
-        const timer = setInterval(() => {
-            setBgIndex(prev => (prev + 1) % heroImages.length);
-        }, 5000);
-        return () => clearInterval(timer);
-    }, []);
-
-    const filteredProperties = properties.filter(item => {
-        const matchesCategory = activeCategory === 'All' ||
-            (activeCategory === 'Roommate Matching' && item.postType === 'roommate') ||
-            (activeCategory !== 'Roommate Matching' && item.type?.toLowerCase().includes(activeCategory.toLowerCase())) ||
-            (activeCategory === 'Rooms' && item.propertyType === 'Room');
-        const matchesSearch = (item.name || item.propertyName || '').toLowerCase().includes(searchTerm.toLowerCase()) || (item.location || '').toLowerCase().includes(searchTerm.toLowerCase());
-
-        let matchesDistance = true;
-        if (isDistanceFilterActive && userLocation) {
-            const propertyCoords = item.latitude && item.longitude ? { lat: item.latitude, lng: item.longitude } : extractCoords(item.locationLink);
-            if (propertyCoords) matchesDistance = getDistance(userLocation.lat, userLocation.lng, propertyCoords.lat, propertyCoords.lng) <= 15;
-            else matchesDistance = false;
-        }
-
-        const rawPrice = item.dailyRent || item.monthlyRent || item.rent || item.price || 0;
-        const numericPrice = typeof rawPrice === 'string' ? parseInt(rawPrice.replace(/[^0-9]/g, '')) : rawPrice;
-        const matchesPrice = !numericPrice || numericPrice <= filterConfig.priceRange;
-
-        const matchesBHK = filterConfig.bhk === 'All' ||
-            (item.bhkType || item.unitType || '').toLowerCase().includes(filterConfig.bhk.toLowerCase());
-
-        const matchesSharing = filterConfig.sharing === 'All' ||
-            (item.roomType || item.sharingType || '').toLowerCase().includes(filterConfig.sharing.toLowerCase());
-
-        const matchesGender = filterConfig.gender === 'All' ||
-            (item.gender || item.preference || '').toLowerCase().includes(filterConfig.gender.toLowerCase());
-
-        const matchesFurnishing = filterConfig.furnishing === 'All' ||
-            (item.furnishing || '').toLowerCase().includes(filterConfig.furnishing.toLowerCase());
-
-        const matchesAmenities = filterConfig.amenities.length === 0 ||
-            filterConfig.amenities.every(amenity =>
-                (item.amenities || []).toString().toLowerCase().includes(amenity.toLowerCase())
-            );
-
-        const isOwnPost = auth.currentUser && item.userId === auth.currentUser.uid;
-
-        return !isOwnPost && matchesCategory && matchesSearch && matchesDistance && matchesPrice &&
-            matchesBHK && matchesSharing && matchesGender && matchesFurnishing && matchesAmenities;
-    });
-
     return (
         <div className="ex-main-container fade-up">
             {/* Dynamic Hero Section */}
@@ -252,7 +411,7 @@ const Explore = () => {
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
                         transition={{ duration: 1 }}
-                        style={{ backgroundImage: `url(${heroImages[bgIndex]})` }}
+                        style={{ backgroundImage: `url(${heroImages[0]})` }}
                     />
                 </AnimatePresence>
                 <div className="hero-overlay"></div>
@@ -353,10 +512,14 @@ const Explore = () => {
                                 <div key={i} className="skeleton-card glass-card"></div>
                             ))
                         ) : filteredProperties.length > 0 ? (
-                            filteredProperties.map((prop) => (
+                            filteredProperties.slice(0, displayLimit).map((prop) => (
                                 <PropertyCard
                                     key={prop.id}
-                                    item={prop}
+                                    item={{
+                                        ...prop,
+                                        isPending: sentRequests.find(s => s.requestId === (prop.id || prop.originalId))?.status === 'pending',
+                                        isAccepted: sentRequests.find(s => s.requestId === (prop.id || prop.originalId))?.status === 'accepted'
+                                    }}
                                     isFavorite={userFavorites.includes(prop.id)}
                                     onToggleFavorite={handleToggleFavorite}
                                     onStartChat={handleStartChat}
@@ -367,7 +530,20 @@ const Explore = () => {
                                 <SearchX size={64} />
                                 <h3>No properties found</h3>
                                 <p>Try adjusting your filters or search area.</p>
-                                <button className="premium-btn" onClick={() => { setSearchTerm(''); setActiveCategory('All'); setIsDistanceFilterActive(false); }}>
+                                <button className="premium-btn" onClick={() => { 
+                                    setSearchTerm(''); 
+                                    setActiveCategory('All'); 
+                                    setIsDistanceFilterActive(false);
+                                    setFilterConfig({
+                                        bhk: 'All',
+                                        sharing: 'All',
+                                        priceRange: 200000,
+                                        location: '',
+                                        gender: 'All',
+                                        furnishing: 'All',
+                                        amenities: []
+                                    });
+                                }}>
                                     Reset Scan
                                 </button>
                             </div>
@@ -375,7 +551,7 @@ const Explore = () => {
                     </AnimatePresence>
                 </div>
 
-                {hasMore && filteredProperties.length > 0 && (
+                {(hasMore || displayLimit < filteredProperties.length) && filteredProperties.length > 0 && (
                     <div className="load-more-vial">
                         <button className="premium-btn" onClick={handleLoadMore} disabled={isMoreLoading}>
                             {isMoreLoading ? 'Syncing...' : 'Load More Experiences'}
@@ -403,12 +579,12 @@ const Explore = () => {
                                 onClick={(e) => e.stopPropagation()}
                             >
                                 <div className="pop-header">
-                                    <h3>Advanced Protocol</h3>
+                                    <h3>Filters</h3>
                                     <button onClick={() => setIsFilterOpen(false)}><X size={20} /></button>
                                 </div>
                                 <div className="pop-body">
                                     <div className="filter-group">
-                                        <label>Budget Parameter</label>
+                                        <label>Budget</label>
                                         <div className="range-vial">
                                             <span>₹{(filterConfig.priceRange).toLocaleString()}</span>
                                             <input
@@ -459,7 +635,7 @@ const Explore = () => {
                                     </div>
 
                                     <div className="filter-group">
-                                        <label>Furnishing Tier</label>
+                                        <label>Furnishing</label>
                                         <div className="grid-options three-cols">
                                             {['All', 'Fully', 'Semi', 'Unfurnished'].map(f => (
                                                 <button
@@ -472,9 +648,9 @@ const Explore = () => {
                                     </div>
 
                                     <div className="filter-group">
-                                        <label>Amenities Protocol</label>
+                                        <label>Amenities</label>
                                         <div className="grid-options three-cols">
-                                            {['WiFi', 'AC', 'Parking', 'Gym', 'Geyser', 'Power Backup', 'Food'].map(a => (
+                                            {['WiFi', 'AC', 'Parking', 'Gym', 'Geyser', 'Power Backup', 'Food', 'Security', 'CCTV', 'Lift', 'Laundry', 'Housekeeping', 'Attach Bath'].map(a => (
                                                 <button
                                                     key={a}
                                                     className={filterConfig.amenities.includes(a) ? 'active' : ''}
@@ -499,8 +675,8 @@ const Explore = () => {
                                             gender: 'All',
                                             furnishing: 'All',
                                             amenities: []
-                                        })}>Reset Protocol</button>
-                                        <button className="premium-btn" onClick={() => setIsFilterOpen(false)}>Engage Protocol</button>
+                                        })}>Reset Filters</button>
+                                        <button className="premium-btn modal-action-btn" onClick={() => setIsFilterOpen(false)}>Apply Filters</button>
                                     </div>
                                 </div>
                             </motion.div>
@@ -515,7 +691,53 @@ const Explore = () => {
                     <PropertyModal
                         property={selectedProperty}
                         onClose={() => setSelectedProperty(null)}
+                        onStartChat={handleStartChat}
                     />
+                )}
+            </AnimatePresence>
+
+            {/* Floating Chat Modal */}
+            <AnimatePresence>
+                {isChatOpen && activeChat && (
+                    <motion.div 
+                        className="floating-chat-container glass-card"
+                        initial={{ opacity: 0, y: 100, scale: 0.9 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: 100, scale: 0.9 }}
+                    >
+                        <div className="chat-header-mini">
+                            <div className="user-info-mini">
+                                <div className="status-dot-active"></div>
+                                <span>Quick Connect</span>
+                            </div>
+                            <button onClick={() => setIsChatOpen(false)}><X size={18} /></button>
+                        </div>
+                        
+                        <div className="chat-messages-mini">
+                            {messages.length === 0 ? (
+                                <div className="empty-chat-mini">
+                                    <MessageSquare size={32} />
+                                    <p>Start your conversation...</p>
+                                </div>
+                            ) : (
+                                messages.map((m, i) => (
+                                    <div key={i} className={`msg-bubble-mini ${m.senderId === auth.currentUser?.uid ? 'sent' : 'received'}`}>
+                                        <p>{m.text}</p>
+                                    </div>
+                                ))
+                            )}
+                        </div>
+
+                        <form className="chat-input-mini" onSubmit={handleSendMessage}>
+                            <input 
+                                type="text" 
+                                placeholder="Type a message..." 
+                                value={newMessage}
+                                onChange={(e) => setNewMessage(e.target.value)}
+                            />
+                            <button type="submit"><Send size={18} /></button>
+                        </form>
+                    </motion.div>
                 )}
             </AnimatePresence>
         </div>

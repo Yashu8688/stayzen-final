@@ -1,0 +1,29 @@
+﻿{
+  "status": "success",
+  "result": {
+    "sites": [
+      {
+        "name": "projects/stayzen-dcc00/sites/stayzen-admin-portal",
+        "defaultUrl": "https://stayzen-admin-portal.web.app",
+        "type": "USER_SITE"
+      },
+      {
+        "name": "projects/stayzen-dcc00/sites/stayzen-custmer",
+        "defaultUrl": "https://stayzen-custmer.web.app",
+        "type": "USER_SITE"
+      },
+      {
+        "name": "projects/stayzen-dcc00/sites/stayzen-dcc00",
+        "defaultUrl": "https://stayzen-dcc00.web.app",
+        "appId": "1:538053550578:web:b093963a84778e46804b6b",
+        "type": "DEFAULT_SITE"
+      },
+      {
+        "name": "projects/stayzen-dcc00/sites/stayzen-vendors",
+        "defaultUrl": "https://stayzen-vendors.web.app",
+        "appId": "1:538053550578:web:1b37bd9f840b301e804b6b",
+        "type": "USER_SITE"
+      }
+    ]
+  }
+}

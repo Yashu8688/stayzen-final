@@ -10,7 +10,7 @@
 .help-center-admin h1 {
     font-size: 28px;
     font-weight: 800;
-    color: #1a335e;
+    color: #003366;
     margin-bottom: 8px;
 }
 
@@ -36,7 +36,7 @@
 
 .card-header h3 {
     font-size: 18px;
-    color: #1a335e;
+    color: #003366;
     margin-bottom: 4px;
 }
 
@@ -109,7 +109,7 @@
 
 .country-code-box:focus-within,
 .number-box:focus-within {
-    border-color: #1aa79c;
+    border-color: #45A194;
 }
 
 .form-group small {
@@ -120,7 +120,7 @@
 }
 
 .save-btn {
-    background: #1aa79c;
+    background: var(--primary-gradient);
     color: #fff;
     border: none;
     padding: 14px;
@@ -181,12 +181,12 @@
 }
 
 .add-faq-form input:focus {
-    border-color: #1aa79c;
+    border-color: #45A194;
 }
 
 .add-faq-form button {
     padding: 0 20px;
-    background: #1aa79c;
+    background: var(--primary-gradient);
     color: white;
     border: none;
     border-radius: 10px;
@@ -256,7 +256,7 @@
 
 .preview-item .value {
     font-weight: 600;
-    color: #1a335e;
+    color: #003366;
 }
 
 .preview-item .value.disabled {
@@ -264,7 +264,7 @@
 }
 
 .preview-item .value.enabled {
-    color: #1aa79c;
+    color: #45A194;
 }
 
 .loading {

@@ -1,14 +1,13 @@
-/* Premium Favorites UI for StayZen */
 .favorites-page {
-    background: #f8fafc;
+    background: #fdfdfd;
     min-height: 100vh;
-    padding-bottom: 100px;
+    padding: 32px 40px 100px;
 }
 
 /* Inherit header styles from Bookings or redefine here for consistency */
 .intel-simple-header {
     background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-    padding: 80px 20px 100px !important;
+    padding: 60px 20px 80px !important;
     text-align: center;
     position: relative;
     overflow: hidden;
@@ -22,7 +21,7 @@
     left: -50%;
     width: 200%;
     height: 200%;
-    background: radial-gradient(circle, rgba(26, 167, 156, 0.1) 0%, transparent 70%);
+    background: radial-gradient(circle, rgba(69, 161, 148, 0.1) 0%, transparent 70%);
     animation: rotate 20s linear infinite;
 }
 
@@ -35,23 +34,22 @@
 
 .simple-header-content h1 {
     color: white !important;
-    font-size: 3.5rem !important;
+    font-size: 2.8rem !important;
     font-weight: 800;
-    margin-bottom: 16px;
-    letter-spacing: -2px !important;
+    margin-bottom: 12px;
+    letter-spacing: -1.5px !important;
 }
 
 .simple-header-content p {
     color: #94a3b8 !important;
-    font-size: 1.15rem !important;
+    font-size: 1.1rem !important;
     font-weight: 500;
 }
 
 /* Grid Layout */
 .ex-manifest {
-    max-width: 1240px;
-    margin: -50px auto 0 !important;
-    padding: 0 20px;
+    max-width: 100%;
+    margin: 0 !important;
     position: relative;
     z-index: 20;
 }
@@ -63,22 +61,29 @@
 }
 
 /* Empty State Styling */
-.ex-empty-state {
-    background: white;
-    border-radius: 32px;
-    padding: 100px 40px !important;
-    box-shadow: 0 4px 30px rgba(0, 0, 0, 0.03);
-    border: 1px solid rgba(226, 232, 240, 0.8) !important;
+.favorites-empty-simple {
+    grid-column: 1 / -1;
     text-align: center;
+    padding: 100px 20px;
+}
+
+.favorites-empty-simple p {
+    color: #64748b;
+    font-size: 16px;
+    font-weight: 500;
 }
 
 .ex-empty-icon-box {
-    width: 120px !important;
-    height: 120px !important;
+    width: 100px !important;
+    height: 100px !important;
     background: #f8fafc !important;
     box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
     border: 1px solid #e2e8f0 !important;
-    margin-bottom: 30px !important;
+    margin: 0 auto 30px !important;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
 }
 
 .ex-empty-state h3 {
@@ -87,7 +92,7 @@
 }
 
 .ex-reset-btn {
-    background: #1aa79c;
+    background: var(--primary-gradient);
     color: white;
     padding: 16px 32px;
     border-radius: 16px;
@@ -98,12 +103,12 @@
     border: none;
     cursor: pointer;
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    box-shadow: 0 8px 20px rgba(26, 167, 156, 0.25);
+    box-shadow: 0 8px 20px rgba(69, 161, 148, 0.25);
 }
 
 .ex-reset-btn:hover {
     transform: translateY(-4px);
-    box-shadow: 0 12px 28px rgba(26, 167, 156, 0.35);
+    box-shadow: 0 12px 28px rgba(69, 161, 148, 0.35);
 }
 
 @media (max-width: 768px) {

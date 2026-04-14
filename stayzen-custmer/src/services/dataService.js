@@ -19,11 +19,11 @@ import { db, storage } from "../firebase";
 // Collections
 const PROPERTIES_COLLECTION = "properties";
 const RENTERS_COLLECTION = "renters";
-const POSTS_COLLECTION = "posts";
 const PAYMENTS_COLLECTION = "payments";
 const NOTIFICATIONS_COLLECTION = "notifications";
 const USERS_COLLECTION = "users";
 const PROPERTY_EDITS_COLLECTION = "property_edits";
+const BANK_COLLECTION = "bank";
 
 // USERS & PROFILE
 export const getOrCreateManagerProfile = async (user) => {
@@ -91,6 +91,23 @@ export const requestPropertyEdit = async (propertyId, updatedData, ownerId) => {
         // Also update the property to indicate it has a pending edit
         await updateDoc(doc(db, PROPERTIES_COLLECTION, propertyId), {
             editStatus: 'Pending Approval'
+        });
+
+        // 📧 Trigger Admin Email Notification for Edit Request
+        await addDoc(collection(db, 'mail'), {
+            to: 'stayzen.help@gmail.com', // Assuming admin email
+            message: {
+                subject: `Property Edit Request: ${updatedData.name || propertyId}`,
+                html: `
+                    <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+                        <h2 style="color: #1aa79c;">Edit Request Received</h2>
+                        <p>The manager for <strong>"${updatedData.name || propertyId}"</strong> has requested changes to their property details.</p>
+                        <p>Please log in to the admin panel to review and approve these changes.</p>
+                        <br>
+                        <p>Action Required: Property Edit Approval</p>
+                    </div>
+                `,
+            }
         });
 
         return true;
@@ -187,11 +204,11 @@ export const deleteProperty = async (propertyId) => {
         await deleteDoc(doc(db, PROPERTIES_COLLECTION, propertyId));
 
         // 2. Find and delete associated posts (Cascade Delete)
-        const postsQuery = query(collection(db, POSTS_COLLECTION), where("propertyId", "==", propertyId));
+        const postsQuery = query(collection(db, "posts"), where("propertyId", "==", propertyId));
         const postsSnapshot = await getDocs(postsQuery);
 
         const deletePromises = postsSnapshot.docs.map(postDoc =>
-            deleteDoc(doc(db, POSTS_COLLECTION, postDoc.id))
+            deleteDoc(doc(db, "posts", postDoc.id))
         );
 
         await Promise.all(deletePromises);
@@ -345,33 +362,25 @@ export const deleteRenter = async (renterId) => {
  */
 export const addPost = async (postData) => {
     try {
-        console.log("DEBUG: addPost called with data:", postData);
+        console.log("DEBUG: addPost called. Migrating to properties.isLive logic.");
+        const propertyId = postData.propertyId;
+        if (!propertyId) throw new Error("Property ID is required to publish.");
+
+        const propertyRef = doc(db, PROPERTIES_COLLECTION, propertyId);
         
-        // Use a query to check if a post already exists for this propertyId
-        const q = query(collection(db, POSTS_COLLECTION), where("propertyId", "==", postData.propertyId));
-        const querySnapshot = await getDocs(q);
-        
-        if (!querySnapshot.empty) {
-            // Update the existing post
-            const existingPostId = querySnapshot.docs[0].id;
-            console.log("DEBUG: Existing post found. Updating Post ID:", existingPostId);
-            const postRef = doc(db, POSTS_COLLECTION, existingPostId);
-            await updateDoc(postRef, {
-                ...postData,
-                updatedAt: new Date().toISOString()
-            });
-            return existingPostId;
-        } else {
-            // Create a new post
-            const docRef = await addDoc(collection(db, POSTS_COLLECTION), {
-                ...postData,
-                createdAt: new Date().toISOString()
-            });
-            console.log("DEBUG: addPost successful. New DocId:", docRef.id);
-            return docRef.id;
-        }
+        // Update the property document with listing data and mark as live
+        const updateData = {
+            ...postData,
+            isLive: true,
+            status: 'Approved', // Auto-approve post if published from vendor site
+            updatedAt: new Date().toISOString()
+        };
+
+        await updateDoc(propertyRef, updateData);
+        console.log("✅ Property published as Live in properties collection.");
+        return propertyId;
     } catch (error) {
-        console.error("Error adding/updating post: ", error);
+        console.error("Error publishing property (addPost): ", error);
         throw error;
     }
 };
@@ -381,10 +390,12 @@ export const subscribeToPosts = (ownerId, callback) => {
         callback([]);
         return () => { };
     }
+    // Now querying properties that are marked as Live
     const q = query(
-        collection(db, POSTS_COLLECTION),
+        collection(db, PROPERTIES_COLLECTION),
         where("ownerId", "==", ownerId),
-        orderBy("createdAt", "desc")
+        where("isLive", "==", true),
+        orderBy("updatedAt", "desc")
     );
     return onSnapshot(q,
         (querySnapshot) => {
@@ -400,20 +411,32 @@ export const subscribeToPosts = (ownerId, callback) => {
     );
 };
 
-export const deletePost = async (postId) => {
+export const unpublishPost = async (propertyId) => {
     try {
-        await deleteDoc(doc(db, POSTS_COLLECTION, postId));
+        const propertyRef = doc(db, PROPERTIES_COLLECTION, propertyId);
+        await updateDoc(propertyRef, {
+            isLive: false,
+            updatedAt: new Date().toISOString()
+        });
+        return true;
     } catch (error) {
-        console.error("Error deleting post: ", error);
+        console.error("Error unpublishing:", error);
         throw error;
     }
 };
 
+export const deletePost = async (postId) => {
+    // In the new system, deleting a post just means unpublishing it
+    // unless the user explicitly wants to delete the whole property
+    return await unpublishPost(postId);
+};
+
 export const updatePost = async (postId, postData) => {
     try {
-        const postRef = doc(db, POSTS_COLLECTION, postId);
-        await updateDoc(postRef, {
+        const propertyRef = doc(db, PROPERTIES_COLLECTION, postId);
+        await updateDoc(propertyRef, {
             ...postData,
+            isLive: true,
             updatedAt: new Date().toISOString()
         });
     } catch (error) {
@@ -587,72 +610,20 @@ export const subscribeToBookings = (ownerId, callback) => {
         return () => { };
     }
 
-    // Step 1: Listen to bookings with matching ownerId (new bookings, correct flow)
-    const qByOwner = query(
+    // Performance Optimization: Single query by ownerId
+    // Ensure all bookings have the ownerId field populated correctly in the DB
+    const q = query(
         collection(db, BOOKINGS_COLLECTION),
-        where("ownerId", "==", ownerId)
+        where("ownerId", "==", ownerId),
+        orderBy("createdAt", "desc")
     );
 
-    // Step 2: Also fetch vendor's properties to find bookings linked by propertyId
-    // (handles old bookings where ownerId=null was saved due to missing ownerId in posts)
-    let propertyIds = [];
-    let ownerBookings = [];
-    let propBookings = [];
-
-    const mergeAndReturn = () => {
-        const allIds = new Set();
-        const merged = [];
-        [...ownerBookings, ...propBookings].forEach(b => {
-            if (!allIds.has(b.id)) {
-                allIds.add(b.id);
-                merged.push(b);
-            }
-        });
-        callback(merged);
-    };
-
-    // Subscribe to bookings by ownerId
-    const unsubOwner = onSnapshot(qByOwner, (snap) => {
-        ownerBookings = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        mergeAndReturn();
+    return onSnapshot(q, (snap) => {
+        const bookings = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        callback(bookings);
     }, (error) => {
-        console.error("Bookings (by ownerId) Sync Error:", error);
+        console.error("Bookings Sync Error:", error);
     });
-
-    // Fetch vendor's properties then subscribe to bookings by propertyId
-    let unsubPropBookings = () => { };
-    getDocs(query(collection(db, "properties"), where("ownerId", "==", ownerId))).then(propSnap => {
-        propertyIds = propSnap.docs.map(d => d.id);
-        if (propertyIds.length === 0) return;
-
-        // Firestore 'in' supports max 30 items
-        const chunks = [];
-        for (let i = 0; i < propertyIds.length; i += 30) {
-            chunks.push(propertyIds.slice(i, i + 30));
-        }
-
-        const unsubs = chunks.map(chunk => {
-            const qByProp = query(
-                collection(db, BOOKINGS_COLLECTION),
-                where("propertyId", "in", chunk)
-            );
-            return onSnapshot(qByProp, (snap) => {
-                propBookings = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-                mergeAndReturn();
-            }, (error) => {
-                console.error("Bookings (by propertyId) Sync Error:", error);
-            });
-        });
-
-        unsubPropBookings = () => unsubs.forEach(u => u());
-    }).catch(err => {
-        console.error("Could not fetch vendor properties for booking lookup:", err);
-    });
-
-    return () => {
-        unsubOwner();
-        unsubPropBookings();
-    };
 };
 
 
@@ -673,9 +644,6 @@ export const updateBookingStatus = async (bookingId, status, additionalData = {}
  * NOTIFICATION SERVICES
  */
 export const subscribeToNotifications = (userId, callback) => {
-    // 🧹 Auto-cleanup old notifications (older than 24h)
-    cleanupOldNotifications();
-
     const q = query(
         collection(db, NOTIFICATIONS_COLLECTION),
         where("targetId", "==", userId),
@@ -691,10 +659,10 @@ export const subscribeToNotifications = (userId, callback) => {
 
 export const cleanupOldNotifications = async () => {
     try {
-        const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+        const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
         const q = query(
             collection(db, NOTIFICATIONS_COLLECTION),
-            where("createdAt", "<", twentyFourHoursAgo)
+            where("createdAt", "<", sevenDaysAgo)
         );
         const snapshot = await getDocs(q);
 
@@ -788,8 +756,14 @@ export const uploadImage = async (fileOrBlob, fileName = 'image.jpg', folder = '
         const downloadURL = await getDownloadURL(snapshot.ref);
         return downloadURL;
     } catch (error) {
-        console.error("Error uploading image: ", error);
-        throw error;
+        console.error("Error uploading image to Firebase Storage:", error);
+        // Provide more descriptive error for UI
+        if (error.code === 'storage/unauthorized') {
+            throw new Error("Upload failed: Permission denied. Please check your connection.");
+        } else if (error.code === 'storage/canceled') {
+            throw new Error("Upload was canceled.");
+        }
+        throw new Error(`Upload failed: ${error.message || "Unknown error"}`);
     }
 };
 
@@ -894,6 +868,35 @@ export const updateUserProfile = async (userId, profileData) => {
     }
 };
 
+export const saveBankDetails = async (userId, bankData) => {
+    try {
+        const bankRef = doc(db, BANK_COLLECTION, userId);
+        await setDoc(bankRef, {
+            userId,
+            ...bankData,
+            updatedAt: new Date().toISOString()
+        }, { merge: true });
+        return true;
+    } catch (error) {
+        console.error("Error saving bank details:", error);
+        throw error;
+    }
+};
+
+export const getBankDetails = async (userId) => {
+    try {
+        const bankRef = doc(db, BANK_COLLECTION, userId);
+        const bankSnap = await getDoc(bankRef);
+        if (bankSnap.exists()) {
+            return bankSnap.data();
+        }
+        return null;
+    } catch (error) {
+        console.error("Error fetching bank details:", error);
+        return null;
+    }
+};
+
 export const findUserByPhone = async (phoneNumber) => {
     try {
         const q = query(collection(db, USERS_COLLECTION), where("phoneNumber", "==", phoneNumber));
@@ -916,17 +919,10 @@ export const checkAndGenerateMonthlyRents = async (ownerId) => {
     try {
         if (!ownerId) return;
 
-        // 🚀 Optimization: Only run once per day per session to save resources
         const lastCheckKey = `last_rent_check_${ownerId}`;
         const today = new Date().toDateString();
-        if (localStorage.getItem(lastCheckKey) === today) {
-            console.log("📅 Rent generation already checked today. Skipping...");
-            return;
-        }
+        if (localStorage.getItem(lastCheckKey) === today) return;
 
-        console.log("⏳ Running monthly rent generation check...");
-
-        // 1. Get all active renters for this owner
         const rentersQuery = query(collection(db, RENTERS_COLLECTION), where("ownerId", "==", ownerId));
         const rentersSnapshot = await getDocs(rentersQuery);
 
@@ -940,8 +936,6 @@ export const checkAndGenerateMonthlyRents = async (ownerId) => {
         const currentYear = now.getFullYear();
         const currentDay = now.getDate();
 
-        // 2. Optimized: Get ALL rent payments for this owner for the current month in ONE query
-        // This avoids querying inside the loop
         const startOfMonth = new Date(currentYear, currentMonth, 1).toISOString();
         const paymentsQuery = query(
             collection(db, PAYMENTS_COLLECTION),
@@ -958,9 +952,7 @@ export const checkAndGenerateMonthlyRents = async (ownerId) => {
             const renter = { id: renterDoc.id, ...renterDoc.data() };
             const dueDay = parseInt(renter.rentDueDay) || 5;
 
-            // Only generate if today is >= dueDay AND rent doesn't already exist for this user this month
             if (currentDay >= dueDay && !existingRentUserIds.has(renter.userId)) {
-                console.log(`🚀 Queueing Auto-Rent for ${renter.name} (Day ${dueDay})`);
                 generationPromises.push(addPayment({
                     userId: renter.userId,
                     propertyName: renter.property || 'StayZen Property',
@@ -976,7 +968,6 @@ export const checkAndGenerateMonthlyRents = async (ownerId) => {
 
         if (generationPromises.length > 0) {
             await Promise.all(generationPromises);
-            console.log(`✅ Generated ${generationPromises.length} monthly rents.`);
         }
 
         localStorage.setItem(lastCheckKey, today);
@@ -984,75 +975,38 @@ export const checkAndGenerateMonthlyRents = async (ownerId) => {
         console.error("Auto-Rent Generation Error:", error);
     }
 };
+
 /**
  * MSG91 OTP SERVICES
  */
-const MSG91_AUTH_KEY = "478809AuxvhiDf692434a5P1";
-const MSG91_TEMPLATE_ID = "6921a3d5c37f1e344d2a2799"; // Please replace with your template ID
+const MSG91_AUTH_KEY = import.meta.env.VITE_MSG91_AUTH_KEY;
+const MSG91_TEMPLATE_ID = import.meta.env.VITE_MSG91_TEMPLATE_ID; 
 
 export const sendMsg91Otp = async (phoneNumber) => {
-    if (MSG91_TEMPLATE_ID === "YOUR_TEMPLATE_ID_HERE") {
+    if (!MSG91_TEMPLATE_ID || MSG91_TEMPLATE_ID === "YOUR_TEMPLATE_ID_HERE") {
         throw new Error("MSG91 Template ID is missing!");
     }
 
     const cleanPhone = phoneNumber.replace(/\D/g, "");
     const otpUrl = `https://control.msg91.com/api/v5/otp?template_id=${MSG91_TEMPLATE_ID}&mobile=${cleanPhone}&authkey=${MSG91_AUTH_KEY}`;
 
-    console.log("[MSG91] Attempting to send OTP to:", cleanPhone);
-
-    // List of proxies to try in order
     const proxies = [
-        // 1. Direct API
-        {
-            name: "Direct API",
-            url: otpUrl
-        },
-        // 2. CodeTabs Proxy
-        {
-            name: "CodeTabs",
-            url: `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(otpUrl)}`
-        },
-        // 3. AllOrigins
-        {
-            name: "AllOrigins",
-            url: `https://api.allorigins.win/raw?url=${encodeURIComponent(otpUrl)}`
-        }
+        { name: "Direct API", url: otpUrl },
+        { name: "CodeTabs", url: `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(otpUrl)}` },
+        { name: "AllOrigins", url: `https://api.allorigins.win/raw?url=${encodeURIComponent(otpUrl)}` }
     ];
 
     let lastError = null;
 
     for (const proxy of proxies) {
         try {
-            console.log(`[MSG91] Trying proxy: ${proxy.name}...`);
-
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 15000); // Fixed timeout
-
-            const response = await fetch(proxy.url, {
-                method: 'GET',
-                signal: controller.signal
-            });
-            clearTimeout(timeoutId);
-
-            if (!response.ok) throw new Error(`Status ${response.status}`);
-
+            const response = await fetch(proxy.url);
+            if (!response.ok) continue;
             const data = await response.json();
-            console.log(`[MSG91] ${proxy.name} Response:`, data);
-
-            if (data.type === "success" || data.request_id) {
-                console.log(`✅ OTP sent successfully via ${proxy.name}`);
-                return true;
-            }
-            throw new Error(data.message || "Failed to send");
-        } catch (err) {
-            console.warn(`[MSG91] ${proxy.name} failed:`, err.message);
-            lastError = err;
-            // Continue to next proxy
-        }
+            if (data.type === "success" || data.request_id) return true;
+        } catch (err) { lastError = err; }
     }
-
-    // If all fail, throw final error with bypass hint
-    throw new Error(`Failed to send OTP after trying all paths. (Last error: ${lastError?.message})`);
+    throw new Error("Failed to send OTP after trying all paths.");
 };
 
 export const verifyMsg91Otp = async (phoneNumber, otp) => {
@@ -1074,4 +1028,25 @@ export const verifyMsg91Otp = async (phoneNumber, otp) => {
         } catch (e) { continue; }
     }
     throw new Error("Invalid OTP or verification failed");
+};
+
+/** 
+ * 🧹 ONE-TIME DATABASE MIGRATION SCRIPT
+ */
+export const runDataMigration = async () => {
+    try {
+        const postsSnap = await getDocs(collection(db, "posts"));
+        for (const postDoc of postsSnap.docs) {
+            const postData = postDoc.data();
+            const propertyId = postData.propertyId || postDoc.id;
+            try {
+                const propRef = doc(db, PROPERTIES_COLLECTION, propertyId);
+                await updateDoc(propRef, { ...postData, isLive: true, updatedAt: new Date().toISOString() });
+                await deleteDoc(postDoc.ref);
+            } catch (err) {}
+        }
+        return { success: true };
+    } catch (error) {
+        throw error;
+    }
 };

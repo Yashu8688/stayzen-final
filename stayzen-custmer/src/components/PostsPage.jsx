@@ -2,11 +2,19 @@ import React from 'react';
 import { IoLocationOutline, IoBedOutline, IoWaterOutline, IoCreateOutline, IoTrashOutline, IoAddOutline, IoBusinessOutline, IoPeopleOutline, IoCallOutline, IoMailOutline, IoCloseOutline, IoExpandOutline, IoInformationCircleOutline, IoListOutline, IoShieldCheckmarkOutline, IoImageOutline, IoRocketOutline, IoLocateOutline, IoMapOutline } from 'react-icons/io5';
 import './posts.css';
 import './properties.css';
-import { subscribeToPosts, deletePost, updatePost, uploadImage, compressImage } from '../services/dataService';
+import { subscribeToPosts, deletePost, updatePost, uploadImage, compressImage, getUserProfile } from '../services/dataService';
 
 const ImageSlider = ({ images }) => {
-    const [currentIndex, setCurrentIndex] = React.useState(0);
     const validImages = images && images.length > 0 ? images : ['https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=1470&q=80'];
+    const [currentIndex, setCurrentIndex] = React.useState(0);
+
+    React.useEffect(() => {
+        if (validImages.length <= 1) return;
+        const interval = setInterval(() => {
+            setCurrentIndex(prev => (prev === validImages.length - 1 ? 0 : prev + 1));
+        }, 3000);
+        return () => clearInterval(interval);
+    }, [validImages.length]);
 
     const goToPrev = (e) => {
         e.stopPropagation();
@@ -19,31 +27,49 @@ const ImageSlider = ({ images }) => {
     };
 
     return (
-        <div className="ps-card-image-slider">
-            <div
-                className="ps-slider-blur"
-                style={{ backgroundImage: `url(${validImages[currentIndex]})` }}
-            ></div>
-            <div
-                className="ps-slider-content"
-                style={{ backgroundImage: `url(${validImages[currentIndex]})` }}
-            >
+        <div className="ps-card-image-scroll" style={{ position: 'relative', height: '240px', overflow: 'hidden', backgroundColor: '#f0f0f0' }}>
+            {validImages.map((img, idx) => (
+                <img 
+                    key={idx} 
+                    src={img} 
+                    alt={`Property ${idx}`} 
+                    style={{ 
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        transform: `translateX(${(idx - currentIndex) * 100}%)`,
+                        transition: 'transform 0.6s cubic-bezier(0.4, 0, 0.2, 1)',
+                        zIndex: idx === currentIndex ? 2 : 1
+                    }} 
+                />
+            ))}
+            
+            <div className="ps-slider-overlay-elements" style={{ position: 'absolute', inset: 0, zIndex: 5, pointerEvents: 'none' }}>
+                <span className="ps-status-badge vacant" style={{ pointerEvents: 'auto' }}>Live</span>
+                
                 {validImages.length > 1 && (
                     <>
-                        <button className="ps-slider-btn prev" onClick={goToPrev}>
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                        <button className="ps-nav-btn prev" onClick={goToPrev} style={{ pointerEvents: 'auto' }}>
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
                         </button>
-                        <button className="ps-slider-btn next" onClick={goToNext}>
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                        <button className="ps-nav-btn next" onClick={goToNext} style={{ pointerEvents: 'auto' }}>
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
                         </button>
-                        <div className="ps-slider-dots">
+                        
+                        <div className="ps-image-dots" style={{ pointerEvents: 'auto' }}>
                             {validImages.map((_, idx) => (
-                                <span key={idx} className={`ps-dot ${idx === currentIndex ? 'active' : ''}`} />
+                                <div 
+                                    key={idx} 
+                                    className={`ps-indicator-dot ${idx === currentIndex ? 'active' : ''}`}
+                                    onClick={(e) => { e.stopPropagation(); setCurrentIndex(idx); }}
+                                />
                             ))}
                         </div>
                     </>
                 )}
-                <span className="ps-status-badge vacant">Live</span>
             </div>
         </div>
     );
@@ -65,6 +91,7 @@ export default function PostsPage({ userId, setActiveTab }) {
 
     React.useEffect(() => {
         if (!userId) return;
+
         const unsubscribe = subscribeToPosts(userId, (data) => {
             setPosts(data);
             setLoading(false);
@@ -322,11 +349,15 @@ export default function PostsPage({ userId, setActiveTab }) {
                 ) : posts.length > 0 ? (
                     posts.map((post) => (
                         <div key={post.id} className="ps-card">
-                            <ImageSlider images={post.imageUrls} />
+                            <ImageSlider images={Array.from(new Set([
+                                ...(post.imageUrls || []),
+                                ...(post.bhkAllocations?.flatMap(a => a.imageUrls || []) || []),
+                                ...(post.roomConfigurations?.flatMap(c => c.imageUrls || []) || [])
+                            ])).filter(Boolean)} />
                             <div className="ps-card-details">
                                 <div className="ps-prop-header">
                                     <h3>{post.propertyName}</h3>
-                                    <span className="ps-price">₹{post.monthlyRent}<span className="ps-period">/mo</span></span>
+
                                 </div>
                                 <p className="ps-location">
                                     <IoLocationOutline size={14} />
@@ -359,12 +390,12 @@ export default function PostsPage({ userId, setActiveTab }) {
                                         {post.propertyType === 'Apartment' ? (
                                             <>
                                                 <IoBedOutline size={16} />
-                                                <span>{post.unitType}</span>
+                                                <span>{post.bhkAllocations?.length > 0 ? post.bhkAllocations.map(a => a.bhkType).join(', ') : post.unitType}</span>
                                             </>
                                         ) : (
                                             <>
                                                 <IoPeopleOutline size={16} />
-                                                <span>{post.roomType || post.unitType}</span>
+                                                <span>{post.roomConfigurations?.length > 0 ? post.roomConfigurations.map(c => c.type).join(', ') : (post.roomType || post.unitType)}</span>
                                             </>
                                         )}
                                     </div>
@@ -919,6 +950,22 @@ export default function PostsPage({ userId, setActiveTab }) {
                                         <option value="No">No</option>
                                     </select>
                                 </div>
+                                <div className="pp-form-group">
+                                    <label>Cooking</label>
+                                    <select name="individualCooking" value={editForm.individualCooking} onChange={handleEditInputChange} className="pp-form-select">
+                                        <option value="Yes">Yes</option>
+                                        <option value="No">No</option>
+                                    </select>
+                                </div>
+                                <div className="pp-form-group">
+                                    <label>Notice Period</label>
+                                    <select name="noticePeriod" value={editForm.noticePeriod} onChange={handleEditInputChange} className="pp-form-select">
+                                        <option value="No Notice">No Notice</option>
+                                        <option value="15 Days">15 Days</option>
+                                        <option value="1 Month">1 Month</option>
+                                        <option value="2 Months">2 Months</option>
+                                    </select>
+                                </div>
                             </div>
 
                             <div className="pp-form-group" style={{ marginTop: '20px' }}>
@@ -932,9 +979,7 @@ export default function PostsPage({ userId, setActiveTab }) {
                                     style={{ height: '80px', resize: 'vertical' }}
                                 />
                             </div>
-                        </div>
-
-                        <div className="pp-modal-footer">
+                        </div>                        <div className="pp-modal-footer" style={{ borderTop: '1px solid #f3f4f6', padding: '16px 24px', background: '#f9fafb', display: 'flex', justifyContent: 'flex-end' }}>
                             <button className="pp-secondary-btn" onClick={() => setIsEditModalOpen(false)} disabled={isSaving}>Cancel</button>
                             <button className="pp-primary-btn" disabled={isSaving} onClick={handleSaveEdit}>
                                 {isSaving ? 'Saving Changes...' : 'Save Changes'}

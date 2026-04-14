@@ -54,20 +54,20 @@
 
 .primary-action-btn {
     padding: 8px 20px;
-    background: var(--primary);
+    background: var(--primary-gradient);
     border: none;
     border-radius: 12px;
     color: white;
     font-size: 13px;
     font-weight: 800;
     cursor: pointer;
-    box-shadow: 0 4px 12px rgba(26, 167, 156, 0.2);
+    box-shadow: 0 4px 12px rgba(69, 161, 148, 0.2);
     transition: var(--transition);
 }
 
 .primary-action-btn:hover {
     transform: translateY(-2px);
-    box-shadow: 0 6px 15px rgba(26, 167, 156, 0.3);
+    box-shadow: 0 6px 15px rgba(69, 161, 148, 0.3);
 }
 
 /* 2. Controls Panel */
@@ -128,7 +128,7 @@
 }
 
 .filter-pill.active {
-    background: var(--primary);
+    background: var(--primary-gradient);
     color: white;
 }
 
@@ -216,7 +216,7 @@
 .asset-name {
     font-size: 14px;
     font-weight: 800;
-    color: #0f172a;
+    color: #003366;
 }
 
 .asset-loc {
@@ -283,7 +283,7 @@
 .amount-wrap .val {
     font-size: 16px;
     font-weight: 900;
-    color: #0f172a;
+    color: #003366;
 }
 
 /* Status Vials */

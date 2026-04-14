@@ -11,7 +11,9 @@ import {
     Bell,
     Settings,
     LogOut,
-    X
+    BookOpen,
+    X,
+    Globe
 } from 'lucide-react';
 import './Sidebar.css';
 
@@ -22,11 +24,13 @@ const Sidebar = ({ isOpen, onClose }) => {
         { title: 'Bookings', path: '/bookings', icon: <CalendarClock size={20} /> },
         { title: 'Promotions', path: '/promotions', icon: <Tag size={20} /> },
         { title: 'Feedback', path: '/feedback', icon: <MessageSquare size={20} /> },
+        { title: 'Blogs', path: '/blogs', icon: <BookOpen size={20} /> },
         { title: 'Help Center', path: '/help-center', icon: <LifeBuoy size={20} /> },
         { title: 'Roommate Matching', path: '/roommate-matching', icon: <Users size={20} /> },
         { title: 'Users', path: '/users', icon: <Users size={20} /> },
         { title: 'Alerts', path: '/alerts', icon: <Bell size={20} /> },
         { title: 'Settings', path: '/settings', icon: <Settings size={20} /> },
+        { title: 'Site Settings', path: '/site-settings', icon: <Globe size={20} /> },
     ];
 
     return (

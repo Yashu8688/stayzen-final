@@ -6,7 +6,8 @@
 .dashboard-layout {
     display: flex;
     flex-direction: column;
-    min-height: 100vh;
+    height: 100vh;
+    overflow: hidden;
     background-color: var(--bg-main);
 }
 
@@ -18,9 +19,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    position: sticky;
-    top: 0;
-    z-index: 1001;
+    flex-shrink: 0;
+    z-index: 1000;
     gap: 16px;
 }
 
@@ -127,7 +127,7 @@
 .search-bar:focus-within {
     border-color: var(--primary);
     background: #ffffff;
-    box-shadow: 0 4px 12px rgba(26, 167, 156, 0.08);
+    box-shadow: 0 4px 12px rgba(69, 161, 148, 0.08);
 }
 
 .search-icon {
@@ -204,7 +204,7 @@
     width: 34px;
     height: 34px;
     border-radius: 10px;
-    background: var(--primary);
+    background: var(--primary-gradient);
     color: white;
     display: flex;
     align-items: center;
@@ -312,7 +312,7 @@
 }
 
 .notif-item.unread {
-    background: rgba(26, 167, 156, 0.03);
+    background: rgba(69, 161, 148, 0.03);
 }
 
 .notif-icon-circle {
@@ -382,6 +382,7 @@
 .main-container {
     display: flex;
     flex: 1;
+    overflow: hidden;
 }
 
  .page-content {
@@ -389,7 +390,9 @@
     padding: 32px 44px;
     background: var(--bg-main);
     overflow-y: auto;
-    padding-bottom: 100px;
+    overflow-x: hidden;
+    height: 100%;
+    scrollbar-width: thin;
 }
 
 .mobile-bottom-nav {
@@ -606,7 +609,7 @@
 
     .nav-item.active {
         color: var(--primary);
-        background: rgba(26, 167, 156, 0.08);
+        background: rgba(69, 161, 148, 0.08);
     }
 
     .nav-item:active {

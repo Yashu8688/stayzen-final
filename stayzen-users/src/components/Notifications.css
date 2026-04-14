@@ -7,99 +7,63 @@
 }
 
 .intel-content-wrapper {
-    padding: 0 40px;
-}
-
-/* 1. Header */
-.intel-simple-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 32px;
     padding: 32px 40px;
-    background: white;
-    border-bottom: 1px solid #f1f5f9;
+    display: flex;
+    justify-content: center;
 }
 
-.simple-header-content h1 {
-    font-size: 28px;
-    font-weight: 850;
-    color: #0f172a;
-    margin: 0;
-    letter-spacing: -1px;
-}
-
-.simple-header-content p {
-    font-size: 14px;
-    color: #64748b;
-    font-weight: 500;
-}
-
-.intel-header-action {
-    padding: 10px 20px;
-    background: #f1f5f9;
-    color: #475569;
-    border-radius: 12px;
-    font-size: 13px;
-    font-weight: 700;
-    border: none;
-    cursor: pointer;
-    transition: all 0.2s;
-}
-
-.intel-header-action:hover {
-    background: #e2e8f0;
-    color: #0f172a;
-}
 
 /* 2. Notifications List */
 .notif-list {
     display: flex;
     flex-direction: column;
-    gap: 16px;
-    max-width: 800px;
-    /* Readability constrained */
+    gap: 12px;
+    width: 100%;
+    max-width: 720px; /* Centered narrow column for better focus */
 }
 
 /* 3. Notification Card */
 .notif-card {
-    background: white;
-    border-radius: 20px;
-    padding: 24px;
+    background: #ffffff;
+    border-radius: 16px;
+    padding: 20px;
     display: flex;
-    gap: 20px;
-    border: 1px solid #e2e8f0;
+    gap: 16px;
+    border: 1px solid rgba(226, 232, 240, 0.8);
     position: relative;
-    transition: all 0.3s ease;
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
     cursor: pointer;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.02), 0 2px 4px -1px rgba(0, 0, 0, 0.02);
 }
 
 .notif-card.unread {
-    background: #f8fafc;
-    border-color: #cbd5e1;
-    border-left: 4px solid #1aa79c;
+    background: #ffffff;
+    border-left: 4px solid #45A194;
+    box-shadow: 0 10px 15px -3px rgba(69, 161, 148, 0.05);
 }
 
 .notif-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.05);
+    transform: translateY(-3px);
+    box-shadow: 0 12px 24px -6px rgba(0, 0, 0, 0.08);
+    border-color: rgba(69, 161, 148, 0.2);
 }
 
 .notif-icon-box {
-    width: 48px;
-    height: 48px;
-    border-radius: 14px;
-    background: #f1f5f9;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: #f8fafc;
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    color: #64748b;
+    color: #94a3b8;
+    transition: all 0.2s;
 }
 
 .notif-card.unread .notif-icon-box {
-    background: rgba(26, 167, 156, 0.1);
-    color: #1aa79c;
+    background: rgba(69, 161, 148, 0.08);
+    color: #45A194;
 }
 
 .notif-content {
@@ -114,40 +78,43 @@
 }
 
 .notif-header h3 {
-    font-size: 16px;
-    font-weight: 800;
-    color: #0f172a;
+    font-size: 15px;
+    font-weight: 700;
+    color: #1e293b;
+    margin: 0;
 }
 
 .notif-time {
-    font-size: 11px;
-    font-weight: 600;
+    font-size: 12px;
+    font-weight: 500;
     color: #94a3b8;
     white-space: nowrap;
 }
 
 .notif-message {
     font-size: 14px;
-    color: #64748b;
-    line-height: 1.5;
-    margin-bottom: 12px;
+    color: #475569;
+    line-height: 1.6;
+    margin: 4px 0 12px 0;
 }
 
 .notif-action-link {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    font-size: 12px;
+    gap: 8px;
+    font-size: 13px;
     font-weight: 700;
-    color: #1aa79c;
-    background: rgba(26, 167, 156, 0.05);
-    padding: 6px 12px;
-    border-radius: 8px;
+    color: #45A194;
+    background: transparent;
+    padding: 0;
+    border-radius: 0;
     transition: all 0.2s;
+    text-decoration: none;
 }
 
 .notif-action-link:hover {
-    background: rgba(26, 167, 156, 0.15);
+    gap: 12px;
+    color: #3a8a7e;
 }
 
 /* Empty State */
@@ -187,12 +154,13 @@
 
 /* Group Headers (Today, Yesterday) */
 .notif-group-title {
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 800;
-    color: #94a3b8;
+    color: #64748b;
     text-transform: uppercase;
-    letter-spacing: 1px;
-    margin: 24px 0 12px;
+    letter-spacing: 1.5px;
+    margin: 8px 0 4px 8px;
+    opacity: 0.8;
 }
 
 /* Mobile Optimizations */

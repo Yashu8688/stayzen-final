@@ -9,7 +9,9 @@ import {
     IoTrendingUpOutline,
     IoRefreshOutline
 } from 'react-icons/io5';
-import { getUserProfile, updateUserProfile } from '../services/dataService';
+import { getBankDetails, saveBankDetails } from '../services/dataService';
+import { db } from '../firebase';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import './bankDetails.css';
 
 export default function BankDetailsPage({ userId }) {
@@ -22,6 +24,8 @@ export default function BankDetailsPage({ userId }) {
         bankName: '',
         accountType: 'Savings',
         upiId: '',
+        razorpayAccountId: '',
+        onboardingStatus: 'Pending', // New state for automation
         verified: false
     });
     const [isSavingBank, setIsSavingBank] = useState(false);
@@ -34,12 +38,12 @@ export default function BankDetailsPage({ userId }) {
         const fetchProfile = async () => {
             try {
                 setIsLoading(true);
-                const data = await getUserProfile(userId);
-                if (data && data.bankDetails) {
+                const data = await getBankDetails(userId);
+                if (data) {
                     setBankDetails(prev => ({
                         ...prev,
-                        ...data.bankDetails,
-                        confirmAccountNumber: data.bankDetails.accountNumber || ''
+                        ...data,
+                        confirmAccountNumber: data.accountNumber || ''
                     }));
                 }
             } catch (error) {
@@ -69,6 +73,9 @@ export default function BankDetailsPage({ userId }) {
         }
         try {
             setIsSavingBank(true);
+            setBankError('');
+
+            // 🚀 AUTOMATION: Initial Save of Bank Details
             const dataToSave = {
                 accountHolderName: bankDetails.accountHolderName,
                 accountNumber: bankDetails.accountNumber,
@@ -79,12 +86,48 @@ export default function BankDetailsPage({ userId }) {
                 verified: false,
                 savedAt: new Date().toISOString()
             };
-            await updateUserProfile(userId, { bankDetails: dataToSave });
+            await saveBankDetails(userId, dataToSave);
+
+            // ⚡ ADMIN APPROVAL FLOW: Just save details and wait for Admin to approve
+            console.log("Saving bank details for admin review...");
+            setBankError('✨ Saving details. Waiting for admin approval...'); 
+
+            // Save the details and set status to 'Pending'
+            await saveBankDetails(userId, { 
+                ...dataToSave, 
+                onboardingStatus: 'Pending',
+                verified: false 
+            });
+
+            setBankDetails(prev => ({ 
+                ...prev, 
+                onboardingStatus: 'Pending',
+                verified: false 
+            }));
+            
             setBankSaveSuccess(true);
+            setBankError('');
+            
+            // Notify Admin of new bank details
+            try {
+                await addDoc(collection(db, 'notifications'), {
+                    title: 'New Bank Details Submitted',
+                    message: `${bankDetails.accountHolderName} has submitted bank details for review.`,
+                    type: 'bank_approval',
+                    targetId: 'admin',
+                    vendorId: userId,
+                    status: 'unread',
+                    read: false,
+                    createdAt: new Date().toISOString()
+                });
+            } catch (e) {
+                console.error("Notification trigger failed:", e);
+            }
+
             setTimeout(() => setBankSaveSuccess(false), 4000);
         } catch (error) {
-            console.error('Bank save error:', error);
-            setBankError('Failed to save. Please try again.');
+            console.error('Bank automation error:', error);
+            setBankError('❌ Automated linking failed. Please contact admin.');
         } finally {
             setIsSavingBank(false);
         }
@@ -159,7 +202,7 @@ export default function BankDetailsPage({ userId }) {
 
                     <div className="bank-form-row">
                         <div className="bank-input-group">
-                            <label className="bank-label">ACCOUNT HOLDER NAME</label>
+                            <label className="bank-label">ACCOUNT HOLDER NAME <span style={{ color: '#ef4444' }}>*</span></label>
                             <input
                                 type="text"
                                 className="bank-input"
@@ -169,7 +212,7 @@ export default function BankDetailsPage({ userId }) {
                             />
                         </div>
                         <div className="bank-input-group">
-                            <label className="bank-label">BANK NAME</label>
+                            <label className="bank-label">BANK NAME <span style={{ color: '#ef4444' }}>*</span></label>
                             <select
                                 className="bank-input bank-select"
                                 value={bankDetails.bankName}
@@ -185,7 +228,7 @@ export default function BankDetailsPage({ userId }) {
 
                     <div className="bank-form-row">
                         <div className="bank-input-group">
-                            <label className="bank-label">ACCOUNT NUMBER</label>
+                            <label className="bank-label">ACCOUNT NUMBER <span style={{ color: '#ef4444' }}>*</span></label>
                             <input
                                 type="password"
                                 className="bank-input"
@@ -195,7 +238,7 @@ export default function BankDetailsPage({ userId }) {
                             />
                         </div>
                         <div className="bank-input-group">
-                            <label className="bank-label">RE-ENTER ACCOUNT NUMBER</label>
+                            <label className="bank-label">RE-ENTER ACCOUNT NUMBER <span style={{ color: '#ef4444' }}>*</span></label>
                             <input
                                 type="text"
                                 className="bank-input"
@@ -208,7 +251,7 @@ export default function BankDetailsPage({ userId }) {
 
                     <div className="bank-form-row">
                         <div className="bank-input-group">
-                            <label className="bank-label">IFSC CODE</label>
+                            <label className="bank-label">IFSC CODE <span style={{ color: '#ef4444' }}>*</span></label>
                             <input
                                 type="text"
                                 className="bank-input"
@@ -219,7 +262,7 @@ export default function BankDetailsPage({ userId }) {
                             />
                         </div>
                         <div className="bank-input-group">
-                            <label className="bank-label">ACCOUNT TYPE</label>
+                            <label className="bank-label">ACCOUNT TYPE <span style={{ color: '#ef4444' }}>*</span></label>
                             <select
                                 className="bank-input bank-select"
                                 value={bankDetails.accountType}
@@ -229,6 +272,18 @@ export default function BankDetailsPage({ userId }) {
                                 <option value="Current">Current Account</option>
                             </select>
                         </div>
+                    </div>
+
+                    <div className="bank-input-group" style={{ marginTop: '10px' }}>
+                        <label className="bank-label">RAZORPAY LINKED ACCOUNT ID (FOR AUTOMATED PAYOUTS)</label>
+                        <input
+                            type="text"
+                            className="bank-input"
+                            placeholder="e.g. acc_O88Z6mP..."
+                            value={bankDetails.razorpayAccountId}
+                            onChange={e => setBankDetails(p => ({ ...p, razorpayAccountId: e.target.value }))}
+                        />
+
                     </div>
 
                     <div className="bank-input-group" style={{ marginTop: '10px' }}>

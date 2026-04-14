@@ -3,16 +3,16 @@
     --text-primary: #0f172a;
     --text-secondary: #64748b;
     --surface: #ffffff;
-    --primary-color: #1aa79c;
+    --primary-color: #45A194;
     --accent-orange: #f97316;
     --accent-blue: #0ea5e9;
     --border-light: #f1f5f9;
 }
 
 .payments-container {
-    padding: 40px;
-    max-width: 1440px;
-    margin: 0 auto;
+    padding: 24px 60px 100px;
+    max-width: 100%;
+    margin: 0;
     background-color: var(--bg-main);
     min-height: 100vh;
     font-family: 'Plus Jakarta Sans', sans-serif;
@@ -146,7 +146,7 @@
     background: transparent;
     padding: 0;
     position: relative;
-    margin-top: 80px;
+    margin-top: 60px;
 }
 
 .content-filters {
@@ -209,7 +209,7 @@
 
 .custom-select-trigger:hover {
     border-color: var(--primary-color);
-    box-shadow: 0 4px 12px rgba(26, 167, 156, 0.1);
+    box-shadow: 0 4px 12px rgba(69, 161, 148, 0.1);
 }
 
 .trigger-content {
@@ -268,7 +268,7 @@
 }
 
 .option-item.selected {
-    background: rgba(26, 167, 156, 0.08);
+    background: rgba(69, 161, 148, 0.08);
 }
 
 .option-dot {
@@ -281,7 +281,7 @@
 
 .option-item.selected .option-dot {
     background: var(--primary-color);
-    box-shadow: 0 0 8px rgba(26, 167, 156, 0.6);
+    box-shadow: 0 0 8px rgba(69, 161, 148, 0.6);
 }
 
 .tab-btn {
@@ -456,7 +456,7 @@
     font-size: 13px;
     cursor: pointer;
     transition: all .2s;
-    box-shadow: 0 4px 10px rgba(26, 167, 156, 0.2);
+    box-shadow: 0 4px 10px rgba(69, 161, 148, 0.2);
 }
 
 .pay-btn:hover {

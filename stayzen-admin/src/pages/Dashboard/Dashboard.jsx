@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import './Dashboard.css';
 import { db } from '../../firebase';
-import { collection, onSnapshot, doc, query, orderBy, limit } from 'firebase/firestore';
+import { collection, onSnapshot, doc, query, orderBy, limit, where, getDocs } from 'firebase/firestore';
+import { X, History, TrendingDown } from 'lucide-react';
 import {
     XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
     AreaChart, Area, Bar, ComposedChart, Cell,
@@ -94,7 +96,12 @@ const Dashboard = () => {
     const [activeSector, setActiveSector] = useState(0);
     const [pieData, setPieData] = useState([]);
     const [financeData, setFinanceData] = useState([]);
-    const [visitStats, setVisitStats] = useState({ vendors: 0, users: 0 });
+    const [visitStats, setVisitStats] = useState({ vendors: 0, users: 0, meta: 0, google: 0 });
+    const [yesterdayStats, setYesterdayStats] = useState({ meta: 0, google: 0, leads: 0 });
+    const [marketingStats, setMarketingStats] = useState({ totalMetaViews: 0, totalMetaLeads: 0 });
+    const [historyModal, setHistoryModal] = useState({ open: false, type: '', title: '' });
+    const [historicalData, setHistoricalData] = useState([]);
+    const [isHistoryLoading, setIsHistoryLoading] = useState(false);
 
     useEffect(() => {
         setLoading(true);
@@ -103,19 +110,47 @@ const Dashboard = () => {
         const today = new Date().toISOString().split('T')[0];
         const shardsRef = collection(db, 'analytics', 'visits', 'daily', today, 'shards');
         const unsubVisits = onSnapshot(shardsRef, (snapshot) => {
-            let totalVendors = 0, totalUsers = 0;
-            snapshot.forEach(d => { totalVendors += (d.data().vendors || 0); totalUsers += (d.data().users || 0); });
-            setVisitStats({ vendors: totalVendors, users: totalUsers });
+            let totalVendors = 0, totalUsers = 0, totalMeta = 0, totalGoogle = 0;
+            snapshot.forEach(d => { 
+                const data = d.data();
+                totalVendors += (data.vendors || 0); 
+                totalUsers += (data.users || 0); 
+                totalMeta += (data.metaTraffic || 0);
+                totalGoogle += (data.googleTraffic || 0);
+            });
+            setVisitStats({ vendors: totalVendors, users: totalUsers, meta: totalMeta, google: totalGoogle });
+        });
+
+        // 📊 Yesterday's Analytics for Comparison
+        const yesterday = new Date();
+        yesterday.setDate(yesterday.getDate() - 1);
+        const yesterdayStr = yesterday.toISOString().split('T')[0];
+        const yesterdayShardsRef = collection(db, 'analytics', 'visits', 'daily', yesterdayStr, 'shards');
+        const unsubYesterday = onSnapshot(yesterdayShardsRef, (snapshot) => {
+            let yMeta = 0, yGoogle = 0, yLeads = 0;
+            snapshot.forEach(d => {
+                const data = d.data();
+                yMeta += (data.metaTraffic || 0);
+                yGoogle += (data.googleTraffic || 0);
+                yLeads += (data.metaLeads || 0);
+            });
+            setYesterdayStats({ meta: yMeta, google: yGoogle, leads: yLeads });
+        });
+
+        // 🎯 Global Marketing Pulse (Meta Leads/Total Views)
+        const unsubMarketing = onSnapshot(doc(db, 'analytics', 'marketing_stats'), (docSnap) => {
+            if (docSnap.exists()) {
+                setMarketingStats(docSnap.data());
+            }
         });
 
         // 🏦 Pending Bank Approvals Monitor (Phase 2)
-        const unsubBanks = onSnapshot(query(collection(db, 'users'), orderBy('createdAt', 'desc'), limit(500)), (snap) => {
-            const pending = snap.docs.filter(d => {
-                const data = d.data();
-                return data.bankDetails && data.bankDetails.verified === false;
-            }).length;
-            setPendingBanks(pending);
-        });
+        const unsubBanks = onSnapshot(
+            query(collection(db, 'bank'), where('onboardingStatus', '==', 'Pending')),
+            (snap) => {
+                setPendingBanks(snap.size);
+            }
+        );
 
         // 📈 SYSTEM STATS — reads a single aggregate doc
         const unsubStats = onSnapshot(doc(db, 'analytics', 'global_stats'), (docSnap) => {
@@ -133,7 +168,7 @@ const Dashboard = () => {
                 if (data.propertyTypes) {
                     const pData = Object.keys(data.propertyTypes).map((t, i) => ({
                         name: t, value: data.propertyTypes[t],
-                        color: ['#1aa79c', '#3b82f6', '#f59e0b', '#8b5cf6', '#ec4899'][i % 5]
+                        color: ['#45A194', '#3b82f6', '#f59e0b', '#8b5cf6', '#ec4899'][i % 5]
                     }));
                     if (pData.length > 0) setPieData(pData);
                 }
@@ -144,8 +179,8 @@ const Dashboard = () => {
                     const types = {};
                     let pending = 0;
                     all.forEach(p => { const t = p.type || 'Other'; types[t] = (types[t] || 0) + 1; if (p.status === 'Processing') pending++; });
-                    const pData = Object.keys(types).map((t, i) => ({ name: t, value: types[t], color: ['#1aa79c', '#3b82f6', '#f59e0b', '#8b5cf6', '#ec4899'][i % 5] }));
-                    setPieData(pData.length > 0 ? pData : [{ name: 'System Ready', value: 1, color: '#1aa79c' }]);
+                    const pData = Object.keys(types).map((t, i) => ({ name: t, value: types[t], color: ['#45A194', '#3b82f6', '#f59e0b', '#8b5cf6', '#ec4899'][i % 5] }));
+                    setPieData(pData.length > 0 ? pData : [{ name: 'System Ready', value: 1, color: '#45A194' }]);
                     setCounts(prev => ({ ...prev, properties: snap.size, pending }));
                 });
                 const q2 = onSnapshot(query(collection(db, 'users'), limit(500)), (snap) => {
@@ -169,14 +204,45 @@ const Dashboard = () => {
         });
 
         setLoading(false);
-        return () => { unsubVisits(); unsubBanks(); unsubStats(); unsubBookings(); };
+        return () => { unsubVisits(); unsubBanks(); unsubStats(); unsubBookings(); unsubMarketing(); unsubYesterday(); };
     }, []);
+
+    const handleOpenHistory = async (type, title) => {
+        setHistoryModal({ open: true, type, title });
+        setIsHistoryLoading(true);
+        const historyList = [];
+        
+        for (let i = 0; i < 7; i++) {
+            const d = new Date();
+            d.setDate(d.getDate() - i);
+            const dStr = d.toISOString().split('T')[0];
+            const shardsRef = collection(db, 'analytics', 'visits', 'daily', dStr, 'shards');
+            
+            try {
+                const snap = await getDocs(shardsRef);
+                let count = 0;
+                snap.forEach(doc => {
+                    const data = doc.data();
+                    if (type === 'meta_traffic') count += (data.metaTraffic || 0);
+                    if (type === 'meta_leads') count += (data.metaLeads || 0);
+                    if (type === 'organic') count += (data.users || 0);
+                });
+                historyList.push({ day: i === 0 ? 'Today' : i === 1 ? 'Yesterday' : dStr, val: count });
+            } catch (e) {
+                historyList.push({ day: dStr, val: 0 });
+            }
+        }
+        setHistoricalData(historyList);
+        setIsHistoryLoading(false);
+    };
 
 
     const metrics = [
-        { label: 'Vendor Site Visits', val: visitStats.vendors, icon: <Zap size={24} />, color: '#ec4899', trend: 'Live', bg: '#fdf2f8' },
-        { label: 'User Site Visits', val: visitStats.users, icon: <Globe size={24} />, color: '#0ea5e9', trend: 'Live', bg: '#f0f9ff' },
-        { label: 'Gross Revenue', val: `₹${(counts.revenue / 1000).toFixed(1)}K`, icon: <CreditCard size={24} />, color: '#1aa79c', trend: '+12%', bg: '#f1f8f7' },
+        { label: 'Today Meta Traffic', val: visitStats.meta, icon: <Globe size={24} />, color: '#3b82f6', trend: `${yesterdayStats.meta} yesterday`, bg: '#eff6ff', onClick: () => handleOpenHistory('meta_traffic', 'Meta Ads Traffic History') },
+        { label: 'Total Meta Views', val: marketingStats.totalMetaViews || 0, icon: <Activity size={24} />, color: '#3b82f6', trend: 'All Time', bg: '#eff6ff' },
+        { label: 'Total Meta Leads', val: marketingStats.totalMetaLeads || 0, icon: <ShieldCheck size={24} />, color: '#45A194', trend: `${yesterdayStats.leads} yesterday`, bg: '#f1f8f7', onClick: () => handleOpenHistory('meta_leads', 'Meta Ads Leads History') },
+        { label: 'Direct/Organic', val: visitStats.users - (visitStats.meta + visitStats.google), icon: <TrendingUp size={24} />, color: '#8b5cf6', trend: 'Organic', bg: '#f5f3ff', onClick: () => handleOpenHistory('organic', 'Organic Traffic History') },
+        { label: 'Gross Revenue', val: `₹${(counts.revenue / 1000).toFixed(1)}K`, icon: <CreditCard size={24} />, color: '#45A194', trend: '+12%', bg: '#f1f8f7' },
         { label: 'New Bookings', val: counts.bookingsCount, icon: <CalendarClock size={24} />, color: '#3b82f6', trend: '+8%', bg: '#f1f5fe' },
         { label: 'Properties', val: counts.properties, icon: <Building2 size={24} />, color: '#f59e0b', trend: '+4%', bg: '#fffaf1' },
         { label: 'Total Users', val: counts.users, icon: <Users size={24} />, color: '#8b5cf6', trend: '+15%', bg: '#f9f1ff' },
@@ -203,7 +269,7 @@ const Dashboard = () => {
             {/* Top Metrics - Updated to match the requested container style */}
             <div className="hq-metrics-row">
                 {metrics.map((m, i) => (
-                    <div key={i} className="hq-stat-box">
+                    <div key={i} className={`hq-stat-box ${m.onClick ? 'clickable' : ''}`} onClick={m.onClick}>
                         <div className="hq-stat-icon-wrap" style={{ backgroundColor: m.bg, color: m.color }}>
                             {m.icon}
                         </div>
@@ -218,6 +284,53 @@ const Dashboard = () => {
                     </div>
                 ))}
             </div>
+
+            {/* History Modal */}
+            <AnimatePresence>
+                {historyModal.open && (
+                    <div className="marketing-history-overlay" onClick={() => setHistoryModal({ open: false, type: '', title: '' })}>
+                        <motion.div 
+                            className="marketing-history-modal" 
+                            initial={{ scale: 0.9, opacity: 0 }}
+                            animate={{ scale: 1, opacity: 1 }}
+                            exit={{ scale: 0.9, opacity: 0 }}
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <div className="modal-header">
+                                <div className="title-area">
+                                    <History size={20} />
+                                    <h3>{historyModal.title}</h3>
+                                </div>
+                                <button className="close-btn" onClick={() => setHistoryModal({ open: false, type: '', title: '' })}>
+                                    <X size={20} />
+                                </button>
+                            </div>
+                            <div className="modal-body">
+                                {isHistoryLoading ? (
+                                    <div className="loading-state">Analyzing historical shards...</div>
+                                ) : (
+                                    <div className="history-list">
+                                        {historicalData.map((d, i) => (
+                                            <div key={i} className="history-row">
+                                                <div className="day-info">
+                                                    <span className="day-name">{d.day}</span>
+                                                </div>
+                                                <div className="count-info">
+                                                    <span className="count-val">{d.val}</span>
+                                                    <span className="count-label">Actions</span>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                            <div className="modal-footer">
+                                <p>Last 7 days performance metrics generated in real-time.</p>
+                            </div>
+                        </motion.div>
+                    </div>
+                )}
+            </AnimatePresence>
 
             {/* Graphs Section - "Another Method" */}
             <div className="hq-viz-grid">
@@ -240,7 +353,7 @@ const Dashboard = () => {
                                 <YAxis axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 13, fontWeight: 700 }} />
                                 <Tooltip contentStyle={{ borderRadius: '20px', border: 'none', boxShadow: '0 10px 30px rgba(0,0,0,0.1)' }} />
                                 <Bar dataKey="target" name="Target" fill="#e2e8f0" radius={[10, 10, 0, 0]} barSize={20} />
-                                <Area type="monotone" dataKey="revenue" name="Actual Revenue" stroke="#1aa79c" strokeWidth={4} fill="#1aa79c" fillOpacity={0.7} animationDuration={2000} />
+                                <Area type="monotone" dataKey="revenue" name="Actual Revenue" stroke="#45A194" strokeWidth={4} fill="#45A194" fillOpacity={0.7} animationDuration={2000} />
                             </ComposedChart>
                         </ResponsiveContainer>
                     </div>
@@ -300,7 +413,7 @@ const Dashboard = () => {
                             </div>
                         )}
                         {pendingBanks > 0 && (
-                            <div className="feed-row warning" onClick={() => navigate('/users')}>
+                            <div className="feed-row warning" onClick={() => navigate('/bank-approvals')}>
                                 <div className="pulse-dot cyan" style={{ background: '#06b6d4' }}></div>
                                 <div className="feed-info">
                                     <span className="main">Settlement Block</span>

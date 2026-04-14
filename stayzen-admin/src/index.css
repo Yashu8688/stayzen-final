@@ -1,9 +1,11 @@
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
 
 :root {
-    --primary: #1aa79c;
-    --primary-hover: #148f85;
-    --secondary: #1a335e;
+    --primary: #45A194;
+    --primary-hover: #3a8a7e;
+    --primary-gradient: linear-gradient(to bottom right, #003366, #45A194);
+    --secondary: #003366;
+    --secondary-light: #004080;
     --bg-main: #f8fafc;
     --bg-card: #ffffff;
     --text-main: #1e293b;
@@ -12,7 +14,7 @@
     --success: #10b981;
     --error: #ef4444;
     --warning: #f59e0b;
-    --sd-width: 240px;
+    --sd-width: 230px;
     --header-height: 80px;
     --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }

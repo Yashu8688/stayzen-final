@@ -1,8 +1,8 @@
 .footer-root {
-    background: var(--secondary);
+    background: linear-gradient(to bottom right, #003366, #45A194);
     color: white;
     padding: 48px 32px 24px;
-    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    border-top: none;
 }
 
 .footer-content {
@@ -40,7 +40,7 @@
 
 .footer-desc {
     margin-top: 16px;
-    color: #94a3b8;
+    color: rgba(255, 255, 255, 0.65);
     line-height: 1.5;
     font-size: 14px;
     max-width: 280px;
@@ -65,7 +65,7 @@
 }
 
 .social-links a:hover {
-    background: var(--primary);
+    background: var(--primary-gradient);
     transform: translateY(-4px);
 }
 
@@ -84,7 +84,7 @@
 }
 
 .footer-section ul li a {
-    color: #94a3b8;
+    color: rgba(255, 255, 255, 0.65);
     text-decoration: none;
     font-size: 15px;
     font-weight: 600;
@@ -105,7 +105,7 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    color: #94a3b8;
+    color: rgba(255, 255, 255, 0.65);
     font-size: 15px;
     font-weight: 600;
 }
@@ -115,13 +115,13 @@
 }
 
 .footer-bottom {
-    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
     padding-top: 32px;
     text-align: center;
 }
 
 .footer-bottom p {
-    color: #64748b;
+    color: rgba(255, 255, 255, 0.5);
     font-size: 14px;
     font-weight: 600;
 }

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import './Users.css';
 import { db } from '../../firebase';
 import { collection, query, orderBy, doc, updateDoc, deleteDoc, getDocs, limit, startAfter } from 'firebase/firestore';
+import { ShieldCheck, ShieldOff, UserCheck, UserX, Landmark, Trash2 } from 'lucide-react';
 
 const Users = () => {
     const [users, setUsers] = useState([]);
@@ -65,7 +66,6 @@ const Users = () => {
 
         let matchesFilter = filterRole === 'all';
         if (filterRole === 'Pending') matchesFilter = user.status === 'Pending';
-        else if (filterRole === 'PendingBank') matchesFilter = user.bankDetails && user.bankDetails.verified === false;
         else if (filterRole === 'manager') matchesFilter = user.role === 'manager';
         else if (filterRole === 'user') matchesFilter = user.role === 'user';
 
@@ -137,7 +137,6 @@ const Users = () => {
             <div className="filter-tabs">
                 <button className={filterRole === 'all' ? 'active' : ''} onClick={() => setFilterRole('all')}>All ({users.length})</button>
                 <button className={filterRole === 'Pending' ? 'active' : ''} onClick={() => setFilterRole('Pending')}>Pending Status</button>
-                <button className={filterRole === 'PendingBank' ? 'active' : ''} onClick={() => setFilterRole('PendingBank')}>Bank Verification</button>
                 <button className={filterRole === 'manager' ? 'active' : ''} onClick={() => setFilterRole('manager')}>Managers</button>
                 <button className={filterRole === 'user' ? 'active' : ''} onClick={() => setFilterRole('user')}>Customers</button>
             </div>
@@ -152,8 +151,7 @@ const Users = () => {
                                 <th>Name</th>
                                 <th>Email</th>
                                 <th>Role</th>
-                                <th>Bank Status</th>
-                                <th>Status</th>
+                                 <th>Status</th>
                                 <th>Actions</th>
                             </tr>
                         </thead>
@@ -175,19 +173,6 @@ const Users = () => {
                                         </span>
                                     </td>
                                     <td>
-                                        {user.bankDetails ? (
-                                            <span
-                                                className={`bank-badge ${user.bankDetails.verified ? 'verified' : 'pending'}`}
-                                                onClick={() => setSelectedBankUser(user)}
-                                                style={{ cursor: 'pointer' }}
-                                            >
-                                                {user.bankDetails.verified ? '✅ Linked' : '🕒 Verify Now'}
-                                            </span>
-                                        ) : (
-                                            <span className="bank-badge none">Not Added</span>
-                                        )}
-                                    </td>
-                                    <td>
                                         <span className={`status-pill ${user.status?.toLowerCase() || 'approved'}`}>
                                             {user.status || 'Approved'}
                                         </span>
@@ -198,29 +183,18 @@ const Users = () => {
                                             className={`action-btn ${user.role === 'manager' ? 'demote' : 'promote'}`}
                                             title={user.role === 'manager' ? 'Make Customer' : 'Make Manager'}
                                         >
-                                            {user.role === 'manager' ? '👤' : '🏨'}
+                                            {user.role === 'manager' ? <UserX size={15} /> : <UserCheck size={15} />}
                                         </button>
-
                                         <button
                                             onClick={() => handleToggleStatus(user)}
                                             className={`action-btn status ${user.status === 'Approved' ? 'revoke' : 'approve'}`}
-                                            title={user.status === 'Approved' ? 'Revoke' : 'Approve'}
+                                            title={user.status === 'Approved' ? 'Revoke Access' : 'Approve User'}
                                         >
-                                            {user.status === 'Approved' ? '🚫' : '✅'}
+                                            {user.status === 'Approved' ? <ShieldOff size={15} /> : <ShieldCheck size={15} />}
                                         </button>
 
-                                        {user.bankDetails && (
-                                            <button
-                                                onClick={() => setSelectedBankUser(user)}
-                                                className="action-btn bank"
-                                                title="View Bank Details"
-                                            >
-                                                🏦
-                                            </button>
-                                        )}
-
                                         <button onClick={() => handleDeleteUser(user.id)} className="action-btn delete" title="Delete User">
-                                            🗑️
+                                            <Trash2 size={15} />
                                         </button>
                                     </td>
                                 </tr>
@@ -240,58 +214,6 @@ const Users = () => {
                     <div className="empty-state">No users matching your criteria.</div>
                 )}
             </div>
-
-            {/* 🏦 BANK VERIFICATION MODAL */}
-            {selectedBankUser && (
-                <div className="modal-overlay" onClick={() => setSelectedBankUser(null)}>
-                    <div className="bank-modal" onClick={e => e.stopPropagation()}>
-                        <div className="modal-header">
-                            <h2>Bank Account Verification</h2>
-                            <button className="close-btn" onClick={() => setSelectedBankUser(null)}>×</button>
-                        </div>
-                        <div className="bank-details-view">
-                            <div className="detail-item">
-                                <label>ACCOUNT HOLDER</label>
-                                <span>{selectedBankUser.bankDetails.accountHolderName}</span>
-                            </div>
-                            <div className="detail-item">
-                                <label>BANK NAME</label>
-                                <span>{selectedBankUser.bankDetails.bankName}</span>
-                            </div>
-                            <div className="detail-item">
-                                <label>ACCOUNT NUMBER</label>
-                                <span className="secure-font">{selectedBankUser.bankDetails.accountNumber}</span>
-                            </div>
-                            <div className="detail-item">
-                                <label>IFSC CODE</label>
-                                <span>{selectedBankUser.bankDetails.ifscCode}</span>
-                            </div>
-                            <div className="detail-item">
-                                <label>ACCOUNT TYPE</label>
-                                <span>{selectedBankUser.bankDetails.accountType}</span>
-                            </div>
-                            {selectedBankUser.bankDetails.upiId && (
-                                <div className="detail-item">
-                                    <label>UPI ID</label>
-                                    <span>{selectedBankUser.bankDetails.upiId}</span>
-                                </div>
-                            )}
-                        </div>
-
-                        <div className="modal-actions">
-                            {!selectedBankUser.bankDetails.verified ? (
-                                <button className="approve-bank-btn" onClick={() => handleVerifyBank(selectedBankUser.id)}>
-                                    Approve & Link Account
-                                </button>
-                            ) : (
-                                <div className="verified-success">
-                                    Verified on {new Date(selectedBankUser.bankDetails.verifiedAt).toLocaleDateString()}
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                </div>
-            )}
         </div>
     );
 };

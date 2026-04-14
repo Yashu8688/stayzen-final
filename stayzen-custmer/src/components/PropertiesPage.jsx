@@ -17,9 +17,9 @@ import './properties.css';
 import PropertyRegistrationModal from './PropertyRegistrationModal';
 
 import { auth } from '../firebase';
-import { subscribeToProperties, addProperty, addPost, deleteProperty, deletePost, compressImage, uploadImage, requestPropertyEdit, subscribeToRenters, addRenter, updateRenter, deleteRenter } from '../services/dataService';
+import { subscribeToProperties, addProperty, addPost, deleteProperty, deletePost, compressImage, uploadImage, requestPropertyEdit, subscribeToRenters, addRenter, updateRenter, deleteRenter, getUserProfile } from '../services/dataService';
 
-export default function PropertiesPage({ userId }) {
+export default function PropertiesPage({ userId, setActiveTab }) {
     const [activeFilter, setActiveFilter] = React.useState('All');
     const [properties, setProperties] = React.useState([]);
     const [loading, setLoading] = React.useState(true);
@@ -233,6 +233,7 @@ export default function PropertiesPage({ userId }) {
         weeklyRent: '',
         rentType: 'Monthly',
         postDetails: '',
+        noticePeriod: '1 Month',
         roomConfigurations: [{ type: '1x Sharing', customType: '', count: '', vacancy: '', rentType: 'Monthly', rentAmount: '', advancePayment: '', images: [], imagePreviews: [] }],
         bhkAllocations: [{ bhkType: '1BHK', count: '', vacancy: '', pricePerUnit: '', rentType: 'Monthly', advancePayment: '', images: [], imagePreviews: [] }]
     });
@@ -920,8 +921,8 @@ export default function PropertiesPage({ userId }) {
                                             {property.status}
                                         </span>
                                         {property.editStatus === 'Pending Approval' && (
-                                            <span className="pp-status-pill processing" style={{ background: '#fef3c7', color: '#92400e', border: '1px solid #fde68a' }}>
-                                                Edit Pending
+                                            <span className="pp-status-pill processing" style={{ background: '#fef3c7', color: '#92400e', border: '1px solid #fde68a', fontWeight: '700' }}>
+                                                EDIT PENDING
                                             </span>
                                         )}
                                     </div>
@@ -940,11 +941,12 @@ export default function PropertiesPage({ userId }) {
                                             Edit
                                         </button>
                                         <button
-                                            className={`pp-btn-filled ${property.status !== 'Approved' ? 'disabled' : ''}`}
-                                            disabled={property.status !== 'Approved'}
+                                            className={`pp-btn-filled ${(property.status !== 'Approved' || property.editStatus === 'Pending Approval') ? 'disabled' : ''}`}
+                                            disabled={property.status !== 'Approved' || property.editStatus === 'Pending Approval'}
                                             onClick={() => handlePublishClick(property)}
+                                            style={(property.status !== 'Approved' || property.editStatus === 'Pending Approval') ? { opacity: 0.5, cursor: 'not-allowed' } : {}}
                                         >
-                                            Publish Post
+                                            {property.editStatus === 'Pending Approval' ? 'Edit Pending' : 'Publish Post'}
                                         </button>
                                         <button
                                             className="pp-btn-outline"
@@ -1954,24 +1956,38 @@ export default function PropertiesPage({ userId }) {
                                     </div>
                                 </div>
 
-                                {publishDetails.propertyType !== 'Apartment' && (
-                                    <div className="pp-form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
-                                        <div className="pp-form-group">
-                                            <label>AC Available</label>
-                                            <select name="isProvidingAC" value={publishDetails.isProvidingAC} onChange={handlePublishInputChange} className="pp-form-select">
-                                                <option value="Yes">Yes</option>
-                                                <option value="No">No</option>
-                                            </select>
-                                        </div>
-                                        <div className="pp-form-group">
-                                            <label>WiFi Provided</label>
-                                            <select name="wifiAvailable" value={publishDetails.wifiAvailable} onChange={handlePublishInputChange} className="pp-form-select">
-                                                <option value="Yes">Yes</option>
-                                                <option value="No">No</option>
-                                            </select>
-                                        </div>
+                                <div className="pp-form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '20px' }}>
+                                    <div className="pp-form-group">
+                                        <label>AC Available</label>
+                                        <select name="isProvidingAC" value={publishDetails.isProvidingAC} onChange={handlePublishInputChange} className="pp-form-select">
+                                            <option value="Yes">Yes</option>
+                                            <option value="No">No</option>
+                                        </select>
                                     </div>
-                                )}
+                                    <div className="pp-form-group">
+                                        <label>WiFi Provided</label>
+                                        <select name="wifiAvailable" value={publishDetails.wifiAvailable} onChange={handlePublishInputChange} className="pp-form-select">
+                                            <option value="Yes">Yes</option>
+                                            <option value="No">No</option>
+                                        </select>
+                                    </div>
+                                    <div className="pp-form-group">
+                                        <label>Cooking</label>
+                                        <select name="individualCooking" value={publishDetails.individualCooking} onChange={handlePublishInputChange} className="pp-form-select">
+                                            <option value="Yes">Yes</option>
+                                            <option value="No">No</option>
+                                        </select>
+                                    </div>
+                                    <div className="pp-form-group">
+                                        <label>Notice Period</label>
+                                        <select name="noticePeriod" value={publishDetails.noticePeriod} onChange={handlePublishInputChange} className="pp-form-select">
+                                            <option value="No Notice">No Notice</option>
+                                            <option value="15 Days">15 Days</option>
+                                            <option value="1 Month">1 Month</option>
+                                            <option value="2 Months">2 Months</option>
+                                        </select>
+                                    </div>
+                                </div>
 
 
 
@@ -2220,9 +2236,9 @@ export default function PropertiesPage({ userId }) {
                                             roomConfigurations: isPG ? cleanRoomConfigurations : null,
                                             bhkAllocations: isApartment ? cleanBhkAllocations : null,
                                             // Ensure backward compatibility or clear legacy fields
-                                            monthlyRent: (isPG ? (cleanRoomConfigurations[0]?.rentType === 'Monthly' ? cleanRoomConfigurations[0]?.rentAmount : '') : publishDetails.monthlyRent) || '',
-                                            dailyRent: (isPG ? (cleanRoomConfigurations[0]?.rentType === 'Daily' ? cleanRoomConfigurations[0]?.rentAmount : '') : publishDetails.dailyRent) || '',
-                                            weeklyRent: (isPG ? (cleanRoomConfigurations[0]?.rentType === 'Weekly' ? cleanRoomConfigurations[0]?.rentAmount : '') : publishDetails.weeklyRent) || ''
+                                            monthlyRent: (isPG ? (cleanRoomConfigurations[0]?.rentType === 'Monthly' ? cleanRoomConfigurations[0]?.rentAmount : '') : (isApartment ? (cleanBhkAllocations[0]?.rentType === 'Monthly' ? cleanBhkAllocations[0]?.pricePerUnit : '') : publishDetails.monthlyRent)) || '',
+                                            dailyRent: (isPG ? (cleanRoomConfigurations[0]?.rentType === 'Daily' ? cleanRoomConfigurations[0]?.rentAmount : '') : (isApartment ? (cleanBhkAllocations[0]?.rentType === 'Daily' ? cleanBhkAllocations[0]?.pricePerUnit : '') : publishDetails.dailyRent)) || '',
+                                            weeklyRent: (isPG ? (cleanRoomConfigurations[0]?.rentType === 'Weekly' ? cleanRoomConfigurations[0]?.rentAmount : '') : (isApartment ? (cleanBhkAllocations[0]?.rentType === 'Weekly' ? cleanBhkAllocations[0]?.pricePerUnit : '') : publishDetails.weeklyRent)) || ''
                                         });
 
                                         // Successfully published post
@@ -2302,7 +2318,7 @@ export default function PropertiesPage({ userId }) {
                                 <div style={{ marginBottom: '25px' }}>
                                     <h4 style={{ color: '#1aa79c', marginBottom: '10px' }}>Financials & Units</h4>
                                     <div style={{ display: 'flex', gap: '40px' }}>
-                                        <p style={{ margin: '5px 0', fontSize: '15px' }}><strong>Monthly Rent:</strong> {viewingProperty.rent}</p>
+                                        <p style={{ margin: '5px 0', fontSize: '15px' }}><strong>{viewingProperty.rentType || 'Monthly'} Rent:</strong> {viewingProperty.rent}</p>
                                         <p style={{ margin: '5px 0', fontSize: '15px' }}><strong>Total {viewingProperty.type === 'Apartment' ? 'Flats' : 'Rooms'}:</strong> {viewingProperty.units}</p>
                                     </div>
                                 </div>

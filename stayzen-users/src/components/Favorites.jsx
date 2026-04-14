@@ -53,13 +53,6 @@ const Favorites = () => {
 
     return (
         <div className="ex-root favorites-page">
-            <div className="intel-simple-header">
-                <div className="simple-header-content">
-                    <h1>Personal Archive</h1>
-                    <p>Your handpicked selection of premium living spaces.</p>
-                </div>
-            </div>
-
             <div className="ex-manifest">
                 <div className="ex-grid-view">
                     <AnimatePresence mode='popLayout'>
@@ -77,19 +70,11 @@ const Favorites = () => {
                         ) : (
                             <motion.div
                                 key="empty"
-                                className="ex-empty-state"
-                                initial={{ opacity: 0, y: 20 }}
-                                animate={{ opacity: 1, y: 0 }}
+                                className="favorites-empty-simple"
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
                             >
-                                <div className="ex-empty-icon-box">
-                                    <Heart size={48} color="#cbd5e1" />
-                                </div>
-                                <h3>Archive Empty</h3>
-                                <p>No properties saved to your memory bank. Initiate a global scan to find your next stay.</p>
-                                <button className="ex-reset-btn" onClick={() => navigate('/')}>
-                                    Locate Spaces
-                                    <Compass size={18} />
-                                </button>
+                                <p>No favorite properties yet. Explore and save some to see them here!</p>
                             </motion.div>
                         )}
                     </AnimatePresence>

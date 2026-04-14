@@ -76,7 +76,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #1aa79c;
+    color: #45A194;
 }
 
 .st-label {
@@ -113,7 +113,7 @@
 }
 
 .st-toggle.active {
-    background: #1aa79c;
+    background: var(--primary-gradient);
 }
 
 .st-toggle-dot {
@@ -168,7 +168,7 @@
     flex: 2;
     padding: .75rem;
     border-radius: 12px;
-    background: #1aa79c;
+    background: var(--primary-gradient);
     color: #fff;
     border: none;
     font-weight: 700;

@@ -39,7 +39,7 @@ export default function Dashboard({ onLogout, user, initialTab }) {
             case 'dashboard':
                 return <DashboardOverview {...commonProps} />;
             case 'properties':
-                return <PropertiesPage {...commonProps} />;
+                return <PropertiesPage {...commonProps} setActiveTab={setActiveTab} />;
             case 'posts':
                 return <PostsPage {...commonProps} setActiveTab={setActiveTab} />;
             case 'renters':
@@ -109,7 +109,7 @@ export default function Dashboard({ onLogout, user, initialTab }) {
                     onClick={() => setActiveTab('bank')}
                 >
                     <IoCardOutline size={22} />
-                    <span>Bank</span>
+                    <span>Bank Details</span>
                 </button>
                 <button
                     className={`nav-item ${activeTab === 'payments' ? 'active' : ''}`}

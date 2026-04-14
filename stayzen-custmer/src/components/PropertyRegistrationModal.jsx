@@ -454,6 +454,35 @@ const PropertyRegistrationModal = ({ isOpen, onClose, onComplete, userId }) => {
                                 </div>
                             </div>
 
+                            {propertyType === 'Apartment' && (
+                                <div className="pp-form-grid" style={{ marginTop: '15px' }}>
+                                    <div className="pp-form-group">
+                                        <label>LIFT AVAILABLE <span style={{ color: '#ef4444' }}>*</span></label>
+                                        <select
+                                            name="liftAvailable"
+                                            value={apartmentDetails.liftAvailable}
+                                            onChange={handleInputChange}
+                                            className="pp-form-select"
+                                        >
+                                            <option value="Yes">Yes</option>
+                                            <option value="No">No</option>
+                                        </select>
+                                    </div>
+                                    <div className="pp-form-group">
+                                        <label>PARKING AVAILABLE <span style={{ color: '#ef4444' }}>*</span></label>
+                                        <select
+                                            name="parkingAvailable"
+                                            value={apartmentDetails.parkingAvailable}
+                                            onChange={handleInputChange}
+                                            className="pp-form-select"
+                                        >
+                                            <option value="Yes">Yes</option>
+                                            <option value="No">No</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            )}
+
                             {propertyType === 'PGs' && (
                                 <div className="pp-form-grid" style={{ marginTop: '15px' }}>
                                     <div className="pp-form-group">

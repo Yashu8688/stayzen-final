@@ -139,7 +139,7 @@ const Bookings = () => {
                                             <div className="asset-icon"><Building2 size={16} /></div>
                                             <div className="asset-info">
                                                 <span className="asset-name">{booking.propertyName}</span>
-                                                <span className="asset-loc"><MapPin size={10} /> Virtual Node</span>
+                                                <span className="asset-loc"><MapPin size={10} /> {booking.city || booking.propertyCity || booking.location || 'N/A'}</span>
                                             </div>
                                         </div>
                                     </td>

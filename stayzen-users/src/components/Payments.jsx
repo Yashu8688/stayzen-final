@@ -13,7 +13,7 @@ import {
     Home
 } from 'lucide-react';
 import { auth } from '../firebase';
-import { subscribeToUserPayments, subscribeToUserBookings, subscribeToUserRenterDetails, updateUserPayment, updateRenterPaidAmount } from '../services/dataService';
+import { subscribeToUserPayments, subscribeToUserBookings, subscribeToUserRenterDetails, updateUserPayment, updateRenterPaidAmount, getBankDetails } from '../services/dataService';
 import './Payments.css';
 
 const Payments = () => {
@@ -141,6 +141,27 @@ const Payments = () => {
         setIsPaying(payment.id);
         const res = await loadRazorpay();
 
+        let transfers = [];
+        try {
+            const ownerId = payment.ownerId || null;
+            if (ownerId) {
+                const ownerBank = await getBankDetails(ownerId);
+                if (ownerBank && ownerBank.razorpayAccountId) {
+                    // 💰 DYNAMIC COMMISSION: Per-property/payment basis
+                    const commissionPercent = Number(payment.commissionPercentage || 10);
+                    const vendorShare = (100 - commissionPercent) / 100;
+
+                    transfers = [{
+                        account: ownerBank.razorpayAccountId,
+                        amount: Math.round(amount * 100 * vendorShare), // Dynamic split
+                        currency: "INR"
+                    }];
+                }
+            }
+        } catch (e) {
+            console.warn("Could not fetch split details:", e);
+        }
+
         if (!res) {
             alert('Payment security module failed to load. Please refresh the page.');
             setIsPaying(null);
@@ -149,31 +170,44 @@ const Payments = () => {
 
         try {
             const options = {
-                key: "rzp_test_S5fEDvgiK3b2fh", // TEST MODE key
+                key: import.meta.env.VITE_RAZORPAY_KEY_ID,
                 amount: Math.round(amount * 100),
                 currency: "INR",
+                transfers: transfers.length > 0 ? transfers : undefined,
                 name: "StayZen",
                 description: `Rent Payment - ${payment.propertyName || 'Stay'}`,
                 handler: async function (response) {
                     try {
-                        await updateUserPayment(payment.id, {
-                            razorpayPaymentId: response.razorpay_payment_id,
-                            status: 'Completed',
-                            statusText: 'Completed',
-                            type: 'Online',
-                            method: 'Razorpay',
-                            paymentDate: new Date().toISOString()
+                        const apiBase = import.meta.env.VITE_API_BASE_URL || "https://asia-south1-stayzen-dcc00.cloudfunctions.net";
+                        const VERIFY_URL = `${apiBase}/verifyRazorpayPayment`;
+                        
+                        const verifyRes = await fetch(VERIFY_URL, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                                razorpay_order_id: response.razorpay_order_id,
+                                razorpay_payment_id: response.razorpay_payment_id,
+                                razorpay_signature: response.razorpay_signature,
+                                mode: "payment",
+                                paymentId: payment.id,
+                                updateData: {
+                                    paymentMethod: 'Razorpay',
+                                    renterId: payment.renterId || auth.currentUser.uid
+                                }
+                            })
                         });
 
-                        // 🔔 SYNC TO RENTERS PAGE: If this is a Rent payment, update the renter's 'Paid' amount
-                        if (payment.type === 'Rent') {
-                            const syncId = payment.renterId || auth.currentUser.uid;
-                            await updateRenterPaidAmount(syncId, payment.propertyName, amount);
-                        }
+                        const verifyData = await verifyRes.json();
 
-                        alert("Payment Successful! Your digital receipt is now generated.");
+                        if (verifyData.verified) {
+                            // Sync renter's paid amount happens on backend naturally if preferred, 
+                            // but for immediate UI sync we rely on the subscription to payment records.
+                            alert("Payment Successful! Your digital receipt is now generated.");
+                        } else {
+                            throw new Error(verifyData.error || "Verification failed");
+                        }
                     } catch (error) {
-                        console.error("Firestore Update Error:", error);
+                        console.error("Payment Verification Error:", error);
                         alert("Real-time sync failed. Please keep your Payment ID: " + response.razorpay_payment_id);
                     } finally {
                         setIsPaying(null);
@@ -183,7 +217,7 @@ const Payments = () => {
                     name: auth.currentUser?.displayName || "",
                     email: auth.currentUser?.email || "",
                 },
-                theme: { color: "#1aa79c" },
+                theme: { color: "#45A194" },
                 modal: {
                     ondismiss: function () {
                         setIsPaying(null);

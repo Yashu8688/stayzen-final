@@ -19,14 +19,7 @@ const Feedback = () => {
             setLoading(false);
         }, (error) => {
             console.error("Feedback Fetch Error:", error);
-            // Fallback mock data if collection doesn't exist or is empty
-            if (feedbacks.length === 0) {
-                setFeedbacks([
-                    { id: '1', userName: 'John Doe', userEmail: 'john@example.com', rating: 5, message: 'Great app! Love the UI.', createdAt: new Date().toISOString() },
-                    { id: '2', userName: 'Jane Smith', userEmail: 'jane@example.com', rating: 4, message: 'Good experience, but could use more properties in Bangalore.', createdAt: new Date().toISOString() },
-                    { id: '3', userName: 'Rahul Kumar', userEmail: 'rahul@example.com', rating: 2, message: 'The app is a bit slow on my older device.', createdAt: new Date().toISOString() },
-                ]);
-            }
+            setFeedbacks([]);
             setLoading(false);
         });
 

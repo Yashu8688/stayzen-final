@@ -32,19 +32,16 @@ const RoommateMatching = () => {
                 // Delete from roommate_requests
                 await deleteDoc(doc(db, "roommate_requests", postId));
 
-                // Delete from posts collection to clear from Explore page
-                const postsRef = collection(db, "posts");
-                const q = query(postsRef, where("userId", "==", postData.userId), where("postType", "==", "roommate"), where("createdAt", "==", postData.createdAt));
-                const querySnapshot = await getDocs(q);
-
-                for (const postDoc of querySnapshot.docs) {
-                    await deleteDoc(doc(db, "posts", postDoc.id));
-                }
+                // Optional: Delete associated property entry if it was duplicated into properties (new model)
+                const propSearchQuery = query(collection(db, "properties"), where("originalId", "==", postId));
+                const propSnap = await getDocs(propSearchQuery);
+                const deletePromises = propSnap.docs.map(item => deleteDoc(doc(db, "properties", item.id)));
+                await Promise.all(deletePromises);
 
                 alert("Post deleted successfully.");
             } catch (err) {
                 console.error("Delete Error:", err);
-                alert("Failed to delete post completely.");
+                alert("Failed to delete post.");
             }
         }
     };

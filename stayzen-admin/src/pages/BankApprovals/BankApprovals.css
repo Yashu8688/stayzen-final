@@ -1,0 +1,247 @@
+.bank-approvals-page {
+    padding: 24px;
+    background-color: #f9fbff;
+    min-height: 100%;
+}
+
+.approval-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 32px;
+}
+
+.approval-header h1 {
+    font-size: 24px;
+    font-weight: 700;
+    color: #1a1a1a;
+    margin-bottom: 4px;
+}
+
+.approval-header p {
+    color: #666;
+    font-size: 14px;
+}
+
+.stat-card {
+    display: flex;
+    align-items: center;
+    padding: 16px 24px;
+    border-radius: 12px;
+    background: white;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+    gap: 16px;
+}
+
+.stat-card.pending {
+    border-left: 4px solid #f59e0b;
+    background-color: #fffbeb;
+}
+
+.stat-card.pending svg {
+    color: #f59e0b;
+}
+
+.stat-info .stat-value {
+    display: block;
+    font-size: 20px;
+    font-weight: 700;
+    color: #111;
+}
+
+.stat-info .stat-label {
+    font-size: 12px;
+    color: #666;
+}
+
+.table-controls {
+    margin-bottom: 24px;
+}
+
+.search-box {
+    display: flex;
+    align-items: center;
+    background: white;
+    padding: 8px 16px;
+    border-radius: 10px;
+    border: 1px solid #e0e0e0;
+    width: 350px;
+    max-width: 100%;
+    gap: 10px;
+    transition: all 0.2s;
+}
+
+.search-box:focus-within {
+    border-color: #45A194;
+    box-shadow: 0 0 0 4px rgba(69, 161, 148, 0.1);
+}
+
+.search-box input {
+    border: none;
+    outline: none;
+    background: transparent;
+    width: 100%;
+    font-size: 14px;
+}
+
+.approvals-table-container {
+    background: white;
+    border-radius: 16px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.04);
+    overflow: hidden;
+    border: 1px solid #eee;
+}
+
+.approvals-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.approvals-table th {
+    text-align: left;
+    padding: 16px;
+    background-color: #f8fafc;
+    color: #64748b;
+    font-weight: 600;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.approvals-table td {
+    padding: 16px;
+    border-bottom: 1px solid #f1f5f9;
+    font-size: 14px;
+    color: #334155;
+    vertical-align: middle;
+}
+
+.holder-cell {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.holder-cell .avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: #e2f2f1;
+    color: #45A194;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 16px;
+}
+
+.holder-info .holder-name {
+    display: block;
+    font-weight: 600;
+    color: #1e293b;
+}
+
+.holder-info .vendor-id {
+    font-size: 11px;
+    color: #94a3b8;
+}
+
+.bank-cell {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #475569;
+}
+
+.bank-cell svg {
+    color: #9ebfee;
+}
+
+code {
+    background-color: #f1f5f9;
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    font-size: 12px;
+    color: #003366;
+}
+
+.action-btns {
+    display: flex;
+    gap: 8px;
+}
+
+.action-btns button {
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s;
+    border: none;
+}
+
+.btn-approve {
+    background: var(--primary-gradient);
+    color: white;
+}
+
+.btn-approve:hover:not(:disabled) {
+    background-color: #168d84;
+}
+
+.btn-link-manual {
+    background-color: #f0fdf4;
+    color: #16a34a;
+    border: 1px solid #16a34a !important;
+}
+
+.btn-link-manual:hover:not(:disabled) {
+    background-color: #dcfce7;
+}
+
+.btn-reject {
+    background-color: #fee2e2;
+    color: #ef4444;
+}
+
+.btn-reject:hover:not(:disabled) {
+    background-color: #fecaca;
+}
+
+.btn-approve:disabled, .btn-reject:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.empty-state {
+    padding: 80px 24px;
+    text-align: center;
+}
+
+.empty-state svg {
+    color: #cbd5e1;
+    margin-bottom: 16px;
+}
+
+.empty-state h3 {
+    font-size: 18px;
+    color: #1e293b;
+    margin-bottom: 8px;
+}
+
+.empty-state p {
+    color: #64748b;
+    font-size: 14px;
+}
+
+@media (max-width: 1024px) {
+    .approvals-table-container {
+        overflow-x: auto;
+    }
+    
+    .approvals-table {
+        min-width: 800px;
+    }
+}

@@ -42,7 +42,7 @@
     position: absolute;
     bottom: -5px;
     right: -5px;
-    background: var(--primary);
+    background: var(--primary-gradient);
     color: white;
     font-size: 10px;
     padding: 2px 5px;
@@ -151,7 +151,7 @@
     width: 32px;
     height: 32px;
     border-radius: 8px;
-    background: #1aa79c;
+    background: var(--primary-gradient);
     color: white;
     display: flex;
     align-items: center;
@@ -177,7 +177,7 @@
 
 .prop-info .prop-name {
     font-weight: 600;
-    color: #1aa79c;
+    color: #45A194;
     display: block;
 }
 
@@ -212,7 +212,7 @@
 }
 
 .rent-badge .price {
-    color: #1aa79c;
+    color: #45A194;
     font-weight: 800;
     font-size: 15px;
 }

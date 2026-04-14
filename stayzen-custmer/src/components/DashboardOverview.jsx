@@ -220,7 +220,11 @@ export default function DashboardOverview({ userId }) {
                     <button
                         className="ov-status-close"
                         onClick={async () => {
-                            await markNotificationAsRead(showStatusAlert.id);
+                            // Mark ALL unread status notifications as read to break the loop
+                            const unreadStatusNotifs = notifications.filter(n => n.type === 'PROPERTY_STATUS' && n.status === 'unread');
+                            for (const n of unreadStatusNotifs) {
+                                await markNotificationAsRead(n.id);
+                            }
                             setShowStatusAlert(null);
                         }}
                     >

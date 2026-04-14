@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -9,9 +9,11 @@ import {
     Home, Info, Contact, ShieldCheck, Heart, Share2, ArrowLeft, Layers, MessageSquare,
     Car, Droplets, ArrowUpDown
 } from 'lucide-react';
-import { getPropertyById, createBooking, notifyAdmin, toggleFavorite, subscribeToUserFavorites } from '../services/dataService';
-import { auth } from '../firebase';
+import { RecaptchaVerifier, signInWithPhoneNumber } from "firebase/auth";
+import { getPropertyById, createBooking, notifyAdmin, toggleFavorite, subscribeToUserFavorites, findOrCreateChat, subscribeToMessages, sendMessage, getBankDetails } from '../services/dataService';
+import { auth, db } from '../firebase';
 import './PropertyDetails.css';
+import { Send } from 'lucide-react';
 
 const PropertyDetails = () => {
     const { id } = useParams();
@@ -30,15 +32,26 @@ const PropertyDetails = () => {
     const [showFullscreen, setShowFullscreen] = useState(false);
     const [viewerIndex, setViewerIndex] = useState(0);
     const [selectedUnit, setSelectedUnit] = useState(null);
+    
+    // Chat States
+    const [isChatOpen, setIsChatOpen] = useState(false);
+    const [activeChat, setActiveChat] = useState(null);
+    const [messages, setMessages] = useState([]);
+    const [newMessage, setNewMessage] = useState('');
+
+    // States for error handling
+    const [otpError, setOtpError] = useState('');
 
     useEffect(() => {
         window.scrollTo(0, 0);
         const fetchProp = async () => {
             try {
-                const data = await getPropertyById(id);
+                // Extract actual ID if the slug format (name--id) is used
+                const realId = id.includes('--') ? id.split('--').pop() : id;
+                console.log("Fetching property with ID:", realId);
+                const data = await getPropertyById(realId);
                 if (data) {
                     setProperty(data);
-                    // Initialize selected unit
                     if (data.bhkAllocations && data.bhkAllocations.length > 0) {
                         setSelectedUnit({ type: 'bhk', data: data.bhkAllocations[0] });
                     } else if (data.roomConfigurations && data.roomConfigurations.length > 0) {
@@ -57,11 +70,33 @@ const PropertyDetails = () => {
 
         if (auth.currentUser) {
             const unsub = subscribeToUserFavorites(auth.currentUser.uid, (favs) => {
-                setIsFavorite(favs.some(f => f.propertyId === id));
+                const realId = id.includes('--') ? id.split('--').pop() : id;
+                setIsFavorite(favs.some(f => f.propertyId === realId));
             });
             return () => unsub();
         }
     }, [id, navigate]);
+
+    useEffect(() => {
+        if (step === 2) {
+            setOtpError('');
+        }
+    }, [step]);
+
+    useEffect(() => {
+        setCurrentImg(0);
+        setViewerIndex(0);
+    }, [selectedUnit]);
+
+    // Moved chat sub to top level hook to avoid conditional hook errors
+    useEffect(() => {
+        if (isChatOpen && activeChat) {
+            const unsub = subscribeToMessages(activeChat, (data) => {
+                setMessages(data);
+            });
+            return () => unsub();
+        }
+    }, [isChatOpen, activeChat]);
 
     if (loading) return (
         <div className="pd-loading">
@@ -71,10 +106,25 @@ const PropertyDetails = () => {
 
     if (!property) return null;
 
-    const images = property.images || [];
-    const title = property.name 
-        ? property.name.toLowerCase().split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')
-        : 'Premium Property';
+    const unitImages = selectedUnit?.data?.imageUrls || selectedUnit?.data?.images || [];
+    const mainImages = property.imageUrls || property.images || [];
+    
+    // Use unit-specific images if available, otherwise fallback to property images
+    const images = (unitImages.length > 0) ? unitImages : mainImages;
+    const selectedLabel = selectedUnit ? (selectedUnit.type === 'bhk' ? selectedUnit.data.bhkType : selectedUnit.data.type) : '';
+    let rawTitle = property.name || 'Premium Property';
+    
+    if (selectedLabel) {
+        // If property name starts with something like "2bhk - ", replace that part with current selection
+        const prefixRegex = /^(\d+bhk|\d+x\s+sharing|sharing)\s*[-|@]\s*/i;
+        if (prefixRegex.test(rawTitle)) {
+            rawTitle = rawTitle.replace(prefixRegex, `${selectedLabel} - `);
+        } else if (!rawTitle.toLowerCase().includes(selectedLabel.toLowerCase())) {
+            rawTitle = `${selectedLabel} - ${rawTitle}`;
+        }
+    }
+
+    const title = rawTitle.toLowerCase().split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
     const isRoom = property.type?.toLowerCase().includes('room') || property.propertyType === 'Room';
     let period = '';
     let displayRent = property.rent || 'Price on Request';
@@ -111,11 +161,11 @@ const PropertyDetails = () => {
 
     const handleBooking = async () => {
         if (!auth.currentUser) {
-            navigate('/auth');
+            navigate('/auth', { state: { from: window.location.pathname } });
             return;
         }
-        if (!bookingData.phone || !bookingData.name) {
-            alert("Please provide valid contact details.");
+        if (!bookingData.phone || bookingData.phone.length < 10) {
+            alert("Please provide a valid 10-digit phone number.");
             return;
         }
 
@@ -136,38 +186,91 @@ const PropertyDetails = () => {
         }
 
         try {
+            // ── STEP 1: Create order on backend (with Route transfers) ────────
+            const apiBase = import.meta.env.VITE_API_BASE_URL || "https://asia-south1-stayzen-dcc00.cloudfunctions.net";
+            const CLOUD_FUNCTION_URL = `${apiBase}/createRazorpayOrder`;
+
+            let orderId = null;
+            let commissionPercent = property.commissionPercentage || 10;
+            let transfersConfigured = false;
+
+            try {
+                const orderRes = await fetch(CLOUD_FUNCTION_URL, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        amount: advanceAmount,
+                        propertyId: property.originalId || property.id || null,
+                        ownerId: property.ownerId || null,
+                        currency: "INR",
+                        receipt: `bk_${auth.currentUser.uid.slice(-8)}`
+                    })
+                });
+
+                if (orderRes.ok) {
+                    const orderData = await orderRes.json();
+                    orderId = orderData.orderId;
+                    commissionPercent = orderData.commissionPercent;
+                    transfersConfigured = orderData.transfersConfigured;
+                    console.log(`✅ Order created: ${orderId} | Vendor split: ${orderData.vendorSharePercent}% | Transfers: ${transfersConfigured}`);
+                } else {
+                    const errData = await orderRes.json();
+                    console.warn("Order creation failed:", errData.error, "- Proceeding without split.");
+                }
+            } catch (orderErr) {
+                console.warn("Could not reach order service:", orderErr.message, "- Proceeding without split.");
+            }
+
+            // ── STEP 2: Open Razorpay with orderId ────────────────────────────
             const options = {
-                key: "rzp_test_S5fEDvgiK3b2fh", // TEST MODE key
+                key: import.meta.env.VITE_RAZORPAY_KEY_ID,
                 amount: Math.round(advanceAmount * 100),
                 currency: "INR",
+                order_id: orderId || undefined, // If backend worked, use orderId (enables Route split)
                 name: "StayZen",
                 description: `Advance Payment - ${title}`,
                 handler: async function (response) {
                     try {
-                        const bookingId = await createBooking({
-                            ...bookingData,
-                            userId: auth.currentUser.uid,
-                            userEmail: auth.currentUser.email,
-                            userName: bookingData.name,
-                            userPhone: bookingData.phone,
-                            propertyId: property.originalId || property.id,
-                            propertyName: title,
-                            ownerId: property.ownerId || null,
-                            rent: displayRent,
-                            advance: advanceAmount,
-                            unitDetails: selectedUnit ? (selectedUnit.type === 'bhk' ? selectedUnit.data.bhkType : selectedUnit.data.type) : 'Standard',
-                            paymentId: response.razorpay_payment_id,
-                            status: 'Advance Paid',
-                            paymentStatus: 'Completed',
-                            paymentMethod: 'Razorpay',
-                            paidAt: new Date().toISOString()
+                        const VERIFY_URL = `${apiBase}/verifyRazorpayPayment`;
+                        const verifyRes = await fetch(VERIFY_URL, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                                razorpay_order_id: response.razorpay_order_id || orderId,
+                                razorpay_payment_id: response.razorpay_payment_id,
+                                razorpay_signature: response.razorpay_signature,
+                                mode: "booking",
+                                bookingData: {
+                                    ...bookingData,
+                                    userId: auth.currentUser.uid,
+                                    userEmail: auth.currentUser.email,
+                                    userName: bookingData.name,
+                                    userPhone: bookingData.phone,
+                                    propertyId: property.originalId || property.id,
+                                    propertyName: title,
+                                    ownerId: property.ownerId || null,
+                                    rent: displayRent,
+                                    rentType: selectedUnit?.data?.rentType || property.rentType || 'Monthly',
+                                    advance: advanceAmount,
+                                    unitDetails: selectedUnit ? (selectedUnit.type === 'bhk' ? selectedUnit.data.bhkType : selectedUnit.data.type) : 'Standard',
+                                    commissionPercentage: commissionPercent,
+                                    vendorSplitConfigured: transfersConfigured
+                                }
+                            })
                         });
 
-                        setStep(3);
-                        notifyAdmin('New Advance Payment & Booking', `${bookingData.name} paid ₹${advanceAmount} for ${title}. Booking ID: ${bookingId}`);
+                        const verifyData = await verifyRes.json();
+
+                        if (verifyData.verified) {
+                            setStep(3);
+                            // Emails and notifications are now handled by the Cloud Function for better reliability
+                            console.log("✅ Booking verified and created:", verifyData.bookingId);
+                        } else {
+                            throw new Error(verifyData.error || "Verification failed");
+                        }
                     } catch (error) {
                         console.error("Booking Creation Error:", error);
-                        alert("Payment successful but booking record failed. Please contact support with Payment ID: " + response.razorpay_payment_id);
+                        alert("Payment successful but booking verification failed. Please contact support with Payment ID: " + response.razorpay_payment_id);
                     } finally {
                         setIsSubmitting(false);
                     }
@@ -177,7 +280,7 @@ const PropertyDetails = () => {
                     email: auth.currentUser?.email || "",
                     contact: bookingData.phone || ""
                 },
-                theme: { color: "#1aa79c" },
+                theme: { color: "#45A194" },
                 modal: {
                     ondismiss: function () {
                         setIsSubmitting(false);
@@ -198,12 +301,60 @@ const PropertyDetails = () => {
         }
     };
 
+
+    const handleStartChat = async (targetUserId, targetUserName = "Resident") => {
+        if (!auth.currentUser) return navigate('/auth', { state: { from: window.location.pathname } });
+        try {
+            const chatId = await findOrCreateChat(
+                auth.currentUser.uid,
+                targetUserId,
+                auth.currentUser.displayName || auth.currentUser.email.split('@')[0],
+                targetUserName
+            );
+            setActiveChat(chatId);
+            setIsChatOpen(true);
+        } catch (error) { console.error(error); }
+    };
+
+    const handleSendMessage = async (e) => {
+        e.preventDefault();
+        if (!newMessage.trim() || !activeChat || !auth.currentUser) return;
+        try {
+            await sendMessage(activeChat, {
+                text: newMessage,
+                senderId: auth.currentUser.uid,
+                participants: activeChat.split('_')
+            });
+            setNewMessage('');
+        } catch (error) {
+            console.error("Error sending message:", error);
+        }
+    };
+
     const handleFavorite = async () => {
         if (!auth.currentUser) {
-            navigate('/auth');
+            navigate('/auth', { state: { from: location.pathname } });
             return;
         }
         await toggleFavorite(auth.currentUser.uid, property);
+    };
+
+    const handleShare = async () => {
+        const shareData = {
+            title: `StayZen | ${title}`,
+            text: `Check out this amazing property: ${title} in ${property.location || ''}`,
+            url: window.location.href
+        };
+        try {
+            if (navigator.share) {
+                await navigator.share(shareData);
+            } else {
+                await navigator.clipboard.writeText(window.location.href);
+                alert('Link copied to clipboard! 📋');
+            }
+        } catch (err) {
+            console.error('Error sharing:', err);
+        }
     };
 
     return (
@@ -218,30 +369,59 @@ const PropertyDetails = () => {
                     <button onClick={handleFavorite} className={`action-btn ${isFavorite ? 'fav-active' : ''}`}>
                         <Heart size={20} fill={isFavorite ? "#ef4444" : "none"} color={isFavorite ? "#ef4444" : "currentColor"} />
                     </button>
-                    <button className="action-btn"><Share2 size={20} /></button>
+                    <button className="action-btn" onClick={handleShare} title="Share Property">
+                        <Share2 size={20} />
+                    </button>
                 </div>
             </div>
 
             <div className="pd-container">
-                {/* Asymmetric Premium Gallery */}
-                <div className="pd-gallery-grid-new">
-                    <div className="gallery-main-node" onClick={() => { setViewerIndex(0); setShowFullscreen(true); }}>
-                        <img src={images[0]} alt={title} />
+                {/* ── Premium Airbnb-Style Gallery ── */}
+                <div className="pd-gallery-wrapper">
+                    {/* Hero image */}
+                    <div
+                        className="gal-hero"
+                        onClick={() => { setViewerIndex(0); setShowFullscreen(true); }}
+                    >
+                        <img src={images[0]} alt={title} loading="lazy" decoding="async" />
+                        <div className="gal-hero-shine" />
                     </div>
-                    <div className="gallery-side-nodes">
-                        <div className="side-node" onClick={() => { setViewerIndex(1); setShowFullscreen(true); }}>
-                            <img src={images[1] || images[0]} alt={title} />
+
+                    {/* 2×2 thumb grid — only when 2+ images */}
+                    {images.length >= 2 && (
+                        <div className="gal-thumbs">
+                            {[1, 2, 3, 4].map((idx) => (
+                                images[idx] ? (
+                                    <div
+                                        key={idx}
+                                        className="gal-thumb"
+                                        onClick={() => { setViewerIndex(idx); setShowFullscreen(true); }}
+                                    >
+                                        <img src={images[idx]} alt={`${title} ${idx + 1}`} loading="lazy" decoding="async" />
+                                        {/* dim last thumb if more images remain */}
+                                        {idx === 4 && images.length > 5 && (
+                                            <div className="gal-thumb-more">
+                                                <span>+{images.length - 5}</span>
+                                            </div>
+                                        )}
+                                    </div>
+                                ) : (
+                                    <div key={idx} className="gal-thumb gal-thumb-empty" />
+                                )
+                            ))}
                         </div>
-                        <div className="side-node" onClick={() => { setViewerIndex(2); setShowFullscreen(true); }}>
-                            <img src={images[2] || images[0]} alt={title} />
-                            {images.length > 3 && (
-                                <div className="gallery-overlay-count">
-                                    <Layers size={24} />
-                                    <span>+{images.length - 3} More Photos</span>
-                                </div>
-                            )}
-                        </div>
-                    </div>
+                    )}
+
+                    {/* View All Photos button */}
+                    {images.length > 1 && (
+                        <button
+                            className="gal-view-all-btn"
+                            onClick={() => { setViewerIndex(0); setShowFullscreen(true); }}
+                        >
+                            <Layers size={16} />
+                            View All {images.length} Photos
+                        </button>
+                    )}
                 </div>
 
                 {/* Content Grid */}
@@ -403,6 +583,12 @@ const PropertyDetails = () => {
                                             <span>AC Room</span>
                                         </div>
                                     )}
+                                    {property.wifiAvailable === 'Yes' && (
+                                        <div className="amenity-item">
+                                            <Wifi size={20} />
+                                            <span>High Speed WiFi</span>
+                                        </div>
+                                    )}
                                     <div className="amenity-item">
                                         <Home size={20} />
                                         <span>{property.furnitureProvided || 'Semi-Furnished'}</span>
@@ -420,7 +606,7 @@ const PropertyDetails = () => {
                                 </div>
                                 <div className="policy-note">
                                     <CheckCircle2 size={18} className="text-pos" />
-                                    <span>Rent Type: {property.rentType || 'Monthly'}</span>
+                                    <span>Rent Type: {selectedUnit?.data?.rentType || property.rentType || 'Monthly'}</span>
                                 </div>
                                 <div className="policy-note">
                                     <CheckCircle2 size={18} className="text-pos" />
@@ -457,9 +643,9 @@ const PropertyDetails = () => {
                                         </div>
                                         <button
                                             className="reserve-btn"
-                                            onClick={() => navigate('/roommates', { state: { autoChat: property } })}
+                                            onClick={() => handleStartChat(property.userId || property.ownerId, property.userName || property.ownerName)}
                                         >
-                                            Request to Chat
+                                            Connect & Chat
                                             <MessageSquare size={20} style={{ marginLeft: '10px' }} />
                                         </button>
                                         <p style={{ fontSize: '12px', color: '#94a3b8', textAlign: 'center', marginTop: '15px' }}>
@@ -470,8 +656,8 @@ const PropertyDetails = () => {
                                     <>
                                         {step === 1 && (
                                             <div className="mobile-price-col">
-                                                <span className="m-price">₹{property.price}</span>
-                                                <span className="m-per">PER MONTH</span>
+                                                <span className="m-price">{displayRent}</span>
+                                                <span className="m-per">PER {period === '/day' ? 'DAY' : (period === '/wk' ? 'WEEK' : 'MONTH')}</span>
                                             </div>
                                         )}
                                         {step === 1 && (
@@ -514,13 +700,17 @@ const PropertyDetails = () => {
                                         </div>
                                         <div className="input-group">
                                             <label>Phone Number</label>
-                                            <input
-                                                type="tel"
-                                                placeholder="Mobile number"
-                                                value={bookingData.phone}
-                                                onChange={(e) => setBookingData({ ...bookingData, phone: e.target.value })}
-                                            />
+                                            <div className="phone-input-wrap">
+                                                <input
+                                                    type="tel"
+                                                    placeholder="Enter 10-digit mobile"
+                                                    value={bookingData.phone}
+                                                    onChange={(e) => setBookingData({ ...bookingData, phone: e.target.value })}
+                                                />
+                                            </div>
+                                            {otpError && <p className="otp-error-msg" style={{ color: '#ef4444', fontSize: '0.875rem', marginTop: '4px' }}>{otpError}</p>}
                                         </div>
+
                                         <div className="input-group">
                                             <label>Move-in Date</label>
                                             <input
@@ -537,6 +727,8 @@ const PropertyDetails = () => {
                                             </div>
                                             <p className="adv-note">This amount will be adjusted in your first month's rent/deposit.</p>
                                         </div>
+
+
 
                                         <button className="confirm-btn" onClick={handleBooking} disabled={isSubmitting}>
                                             {isSubmitting ? 'Opening Payment Gateway...' : `Pay ₹${Number(String(selectedUnit?.data?.advancePayment || property.advancePayment || '0').replace(/[^0-9.]/g, '')) || 0} & Book Now`}
@@ -605,6 +797,50 @@ const PropertyDetails = () => {
                 </AnimatePresence>,
                 document.body
             )}
+            {/* Floating Chat Modal */}
+            <AnimatePresence>
+                {isChatOpen && activeChat && (
+                    <motion.div 
+                        className="floating-chat-container glass-card"
+                        initial={{ opacity: 0, y: 100, scale: 0.9 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: 100, scale: 0.9 }}
+                    >
+                        <div className="chat-header-mini">
+                            <div className="user-info-mini">
+                                <div className="status-dot-active"></div>
+                                <span>Quick Connect</span>
+                            </div>
+                            <button onClick={() => setIsChatOpen(false)}><X size={18} /></button>
+                        </div>
+                        
+                        <div className="chat-messages-mini">
+                            {messages.length === 0 ? (
+                                <div className="empty-chat-mini">
+                                    <MessageSquare size={32} />
+                                    <p>Start your conversation...</p>
+                                </div>
+                            ) : (
+                                messages.map((m, i) => (
+                                    <div key={i} className={`msg-bubble-mini ${m.senderId === auth.currentUser?.uid ? 'sent' : 'received'}`}>
+                                        <p>{m.text}</p>
+                                    </div>
+                                ))
+                            )}
+                        </div>
+
+                        <form className="chat-input-mini" onSubmit={handleSendMessage}>
+                            <input 
+                                type="text" 
+                                placeholder="Type a message..." 
+                                value={newMessage}
+                                onChange={(e) => setNewMessage(e.target.value)}
+                            />
+                            <button type="submit"><Send size={18} /></button>
+                        </form>
+                    </motion.div>
+                )}
+            </AnimatePresence>
         </div>
     );
 };

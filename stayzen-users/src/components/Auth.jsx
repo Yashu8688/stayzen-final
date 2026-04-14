@@ -10,7 +10,7 @@ import {
     GoogleAuthProvider,
     signInWithPopup
 } from 'firebase/auth';
-import { doc, setDoc, getDoc } from 'firebase/firestore';
+import { doc, setDoc, getDoc, increment } from 'firebase/firestore';
 import { findUserByPhone } from '../services/dataService';
 import { Mail, Lock, User, ArrowRight, ShieldCheck, Star, MapPin, Phone, Hash, Home, Chrome } from 'lucide-react';
 import './Auth.css';
@@ -48,7 +48,8 @@ const Auth = () => {
                     if (!user || !user.email) throw new Error("Email not found for this account.");
 
                     try {
-                        const response = await fetch('http://localhost:5001/update-password', {
+                        const apiURL = import.meta.env.VITE_AUTH_SERVER_URL || 'http://localhost:5001';
+                        const response = await fetch(`${apiURL}/update-password`, {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({ phoneNumber, newPassword: password })
@@ -108,6 +109,18 @@ const Auth = () => {
                         createdAt: new Date().toISOString(),
                         role: 'user'
                     });
+                    // Track Lead if source is Meta
+                    const adSource = sessionStorage.getItem('ad_source');
+                    if (adSource === 'meta') {
+                        const today = new Date().toISOString().split('T')[0];
+                        const shardId = Math.floor(Math.random() * 10).toString();
+                        const shardRef = doc(db, "analytics", "visits", "daily", today, "shards", shardId);
+                        await setDoc(shardRef, { metaLeads: increment(1) }, { merge: true });
+                        
+                        // Global Tracking
+                        const globalMarketingRef = doc(db, "analytics", "marketing_stats");
+                        await setDoc(globalMarketingRef, { totalMetaLeads: increment(1) }, { merge: true });
+                    }
                 } catch (regError) {
                     if (regError.code === 'auth/email-already-in-use') {
                         throw new Error('Email already registered. Please login.');
@@ -137,11 +150,21 @@ const Auth = () => {
             if (!userSnap.exists()) {
                 await setDoc(userRef, {
                     fullName: user.displayName,
-                    email: user.email,
-                    createdAt: new Date().toISOString(),
-                    role: 'user',
                     photoURL: user.photoURL
                 });
+
+                // Track Lead if source is Meta
+                const adSource = sessionStorage.getItem('ad_source');
+                if (adSource === 'meta') {
+                    const today = new Date().toISOString().split('T')[0];
+                    const shardId = Math.floor(Math.random() * 10).toString();
+                    const shardRef = doc(db, "analytics", "visits", "daily", today, "shards", shardId);
+                    await setDoc(shardRef, { metaLeads: increment(1) }, { merge: true });
+
+                    // Global Tracking
+                    const globalMarketingRef = doc(db, "analytics", "marketing_stats");
+                    await setDoc(globalMarketingRef, { totalMetaLeads: increment(1) }, { merge: true });
+                }
             }
         } catch (err) {
             setError(err.message.replace('Firebase:', '').trim());

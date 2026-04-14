@@ -4,13 +4,13 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
     X, MapPin, Star, Home, Wifi, Coffee, Wind, Shield,
     ChevronLeft, ChevronRight, Users, Briefcase, Calendar,
-    Phone, CheckCircle2, Sparkles, ArrowRight, Zap, Bell
+    Phone, CheckCircle2, Sparkles, ArrowRight, Zap, Bell, MessageSquare
 } from 'lucide-react';
 import { createBooking, notifyAdmin, requestAvailabilityNotification } from '../services/dataService';
 import { auth } from '../firebase';
 import './PropertyModal.css';
 
-const PropertyModal = ({ property, onClose }) => {
+const PropertyModal = ({ property, onClose, onStartChat }) => {
     const navigate = useNavigate();
     const [currentImg, setCurrentImg] = useState(0);
     const [step, setStep] = useState(1);
@@ -162,11 +162,26 @@ const PropertyModal = ({ property, onClose }) => {
 
                                 <div className="hq-footer-actions">
                                     <button
-                                        className={`hq-prime-btn ${!isAvailable ? 'disabled' : ''}`}
+                                        className={`hq-prime-btn ${!isAvailable && (property.postType !== 'roommate') ? 'disabled' : ''}`}
                                         onClick={isAvailable ? handleInitializeBooking : () => alert('Waitlist active.')}
                                     >
-                                        {isAvailable ? 'Secure this Space' : 'Join Waitlist'}
+                                        {property.postType === 'roommate' ? 'Request Roommate' : (isAvailable ? 'Secure this Space' : 'Join Waitlist')}
                                     </button>
+                                    
+                                    {(property.userId || property.ownerId) && property.userId !== auth.currentUser?.uid && (
+                                        <button 
+                                            className="hq-alt-btn"
+                                            onClick={() => {
+                                                const targetId = property.userId || property.ownerId;
+                                                const targetName = property.userName || property.ownerName || 'Manager';
+                                                onStartChat(targetId, targetName);
+                                                onClose();
+                                            }}
+                                        >
+                                            <MessageSquare size={18} />
+                                            <span>Connect & Chat</span>
+                                        </button>
+                                    )}
                                 </div>
                             </>
                         )}

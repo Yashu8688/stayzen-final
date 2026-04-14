@@ -102,7 +102,7 @@ const Dashboard = () => {
                     label="Explore Spaces"
                     desc="Search verified properties near you"
                     path="/"
-                    color="#1aa79c"
+                    color="#45A194"
                     navigate={navigate}
                 />
                 <QuickAction
