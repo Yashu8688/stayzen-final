@@ -1,5 +1,20 @@
 {
   "projects": {
     "default": "stayzen-dcc00"
+  },
+  "targets": {
+    "stayzen-dcc00": {
+      "hosting": {
+        "user": [
+          "stayzen-dcc00"
+        ],
+        "vendor": [
+          "stayzen-custmer"
+        ],
+        "admin": [
+          "stayzen-admin-portal"
+        ]
+      }
+    }
   }
 }

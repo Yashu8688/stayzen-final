@@ -13,7 +13,8 @@ import {
     LogOut,
     BookOpen,
     X,
-    Globe
+    Globe,
+    Landmark
 } from 'lucide-react';
 import './Sidebar.css';
 
@@ -21,6 +22,7 @@ const Sidebar = ({ isOpen, onClose }) => {
     const menuItems = [
         { title: 'Dashboard', path: '/dashboard', icon: <LayoutDashboard size={20} /> },
         { title: 'Properties', path: '/properties', icon: <Building2 size={20} /> },
+        { title: 'Bank Approvals', path: '/bank-approvals', icon: <Landmark size={20} /> },
         { title: 'Bookings', path: '/bookings', icon: <CalendarClock size={20} /> },
         { title: 'Promotions', path: '/promotions', icon: <Tag size={20} /> },
         { title: 'Feedback', path: '/feedback', icon: <MessageSquare size={20} /> },

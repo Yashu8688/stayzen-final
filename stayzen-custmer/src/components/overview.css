@@ -1,13 +1,19 @@
 .ov-container {
+    position: absolute;
+    inset: 0;
+    padding: 24px 40px;
     display: flex;
     flex-direction: column;
-    gap: 32px;
+    overflow: hidden;
+    background: #f8fafc;
+    animation: hqFadeIn 0.5s ease-out;
 }
 
 .ov-header-row {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    margin-bottom: 1.25rem;
 }
 
 .ov-welcome {
@@ -22,7 +28,7 @@
 }
 
 .ov-greeting {
-    font-size: 26px;
+    font-size: 1.5rem;
     font-weight: 800;
     color: #1aa79c;
     margin: 0;
@@ -30,10 +36,10 @@
 }
 
 .ov-subtitle {
-    font-size: 14px;
+    font-size: 0.8rem;
     font-weight: 500;
     color: #64748b;
-    margin: 2px 0 0 0;
+    margin: 1px 0 0 0;
 }
 
 .ov-header-divider {
@@ -79,24 +85,28 @@
 
 .ov-stats-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-    gap: 24px;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1.25rem;
+    margin-bottom: 1.25rem;
 }
 
 .ov-stat-card {
-    padding: 24px;
+    padding: 1.2rem 1.5rem;
     display: flex;
     align-items: center;
-    gap: 20px;
+    gap: 1rem;
+    border: 1px solid #f1f5f9;
 }
 
 .ov-stat-icon-box {
-    width: 60px;
-    height: 60px;
-    border-radius: 18px;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
     display: flex;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
+    font-size: 1.25rem;
 }
 
 .ov-stat-info {
@@ -106,11 +116,13 @@
 }
 
 .ov-stat-label {
-    font-size: 13px;
+    display: block;
+    font-size: 0.75rem;
     font-weight: 700;
-    color: #94a3b8;
     text-transform: uppercase;
-    letter-spacing: 0.5px;
+    color: #94a3b8;
+    margin-bottom: 2px;
+    letter-spacing: 0.05em;
 }
 
 .ov-stat-value-group {
@@ -120,10 +132,11 @@
 }
 
 .ov-stat-value {
-    font-size: 24px;
+    font-size: 1.4rem;
     font-weight: 800;
     color: #1aa79c;
     margin: 0;
+    line-height: 1.2;
 }
 
 .ov-stat-trend {
@@ -145,25 +158,28 @@
 /* Main Content Layout */
 .ov-main-content {
     display: grid;
-    grid-template-columns: 1.5fr minmax(280px, 350px);
-    gap: 24px;
-    align-items: start;
+    grid-template-columns: 1.3fr 320px;
+    gap: 1.25rem;
+    align-items: stretch;
     width: 100%;
+    flex: 1;
+    min-height: 0;
 }
 
 .ov-chart-card {
-    padding: 28px;
+    padding: 1.5rem;
     display: flex;
     flex-direction: column;
     min-width: 0;
     overflow: hidden;
+    height: 100%;
 }
 
 .ov-card-header {
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
-    margin-bottom: 32px;
+    margin-bottom: 1.5rem;
     flex-wrap: wrap;
     gap: 16px;
 }
@@ -201,12 +217,12 @@
 }
 
 .ov-bar-chart {
-    height: 240px;
+    height: 180px;
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
     gap: 12px;
-    padding-bottom: 24px;
+    padding-bottom: 16px;
     border-bottom: 1.5px solid #f1f5f9;
     min-width: 0;
 }
@@ -342,24 +358,25 @@
 }
 
 .ov-occupancy-card {
-    padding: 28px;
+    padding: 1.5rem;
     display: flex;
     flex-direction: column;
     min-width: 0;
+    height: 100%;
 }
 
 .ov-gauge-container {
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 16px 0;
+    padding: 12px 0;
     position: relative;
-    margin-bottom: 20px;
+    margin-bottom: 16px;
 }
 
 .ov-gauge {
-    width: 140px;
-    height: 140px;
+    width: 120px;
+    height: 120px;
     transform: rotate(-90deg);
 }
 
@@ -389,7 +406,7 @@
 }
 
 .ov-gauge-percent {
-    font-size: 28px;
+    font-size: 1.8rem;
     font-weight: 800;
     color: #1aa79c;
     line-height: 1;

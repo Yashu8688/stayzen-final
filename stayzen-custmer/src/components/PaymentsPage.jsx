@@ -170,95 +170,97 @@ export default function PaymentsPage({ userId }) {
             </div>
 
             <div className="py-table-container">
-                <table className="py-table">
-                    <thead>
-                        <tr>
-                            <th>Guest/Renter</th>
-                            <th>Property / Unit</th>
-                            <th>Date</th>
-                            <th>Method</th>
-                            <th>Amount</th>
-                            <th>Status</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {filteredPayments.length > 0 ? (
-                            filteredPayments.map((payment) => (
-                                <tr key={payment.id}>
-                                    <td data-label="Renter">
-                                        <div className="py-renter-profile">
-                                            <div className="py-avatar">
-                                                {(payment.renterName || payment.userName || 'U').charAt(0)}
+                <div className="py-table-wrapper">
+                    <table className="py-table">
+                        <thead>
+                            <tr>
+                                <th>Guest/Renter</th>
+                                <th>Property / Unit</th>
+                                <th>Date</th>
+                                <th>Method</th>
+                                <th>Amount</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {filteredPayments.length > 0 ? (
+                                filteredPayments.map((payment) => (
+                                    <tr key={payment.id}>
+                                        <td data-label="Renter">
+                                            <div className="py-renter-profile">
+                                                <div className="py-avatar">
+                                                    {(payment.renterName || payment.userName || 'U').charAt(0)}
+                                                </div>
+                                                <span className="py-renter-name">{payment.renterName || payment.userName || 'Guest'}</span>
                                             </div>
-                                            <span className="py-renter-name">{payment.renterName || payment.userName || 'Guest'}</span>
-                                        </div>
-                                    </td>
-                                    <td data-label="Property">
-                                        <div className="py-property-info">
-                                            {payment.property || payment.propertyName}
-                                            <div style={{ fontSize: '12px', color: '#9ca3af' }}>{payment.unit || 'Standard'}</div>
-                                        </div>
-                                    </td>
-                                    <td data-label="Date">
-                                        <span className="py-date-box">
-                                            {formatDate(payment.createdAt || payment.date)}
-                                            <div style={{ fontSize: '11px' }}>
-                                                {new Date(payment.createdAt || payment.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                        </td>
+                                        <td data-label="Property">
+                                            <div className="py-property-info">
+                                                {payment.property || payment.propertyName}
+                                                <div style={{ fontSize: '12px', color: '#9ca3af' }}>{payment.unit || 'Standard'}</div>
                                             </div>
-                                        </span>
-                                    </td>
-                                    <td data-label="Method">
-                                        <div className="py-method-tag">
-                                            <span className="py-method-dot" style={{
-                                                background: (payment.paymentMethod || payment.type) === 'Online' ? '#3b82f6' : ((payment.paymentMethod || payment.type) === 'Cash' ? '#10b981' : '#9ca3af')
-                                            }}></span>
-                                            {payment.paymentMethod || payment.type || (payment.status === 'Pending' ? 'Awaiting' : 'Other')}
-                                        </div>
-                                    </td>
-                                    <td data-label="Amount">
-                                        <span style={{ fontWeight: '600', color: payment.status === 'Pending' ? '#f59e0b' : '#10b981' }}>
-                                            {formatCurrency(payment.amount)}
-                                        </span>
-                                    </td>
-                                    <td data-label="Status">
-                                        <span className={`py-status-pill ${payment.status?.toLowerCase() || 'success'}`}>
-                                            {payment.status || 'Completed'}
-                                        </span>
-                                    </td>
-                                    <td data-label="Actions">
-                                        <div style={{ display: 'flex', gap: '8px' }}>
-                                            {payment.status === 'Pending' && (
+                                        </td>
+                                        <td data-label="Date">
+                                            <span className="py-date-box">
+                                                {formatDate(payment.createdAt || payment.date)}
+                                                <div style={{ fontSize: '11px' }}>
+                                                    {new Date(payment.createdAt || payment.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                                </div>
+                                            </span>
+                                        </td>
+                                        <td data-label="Method">
+                                            <div className="py-method-tag">
+                                                <span className="py-method-dot" style={{
+                                                    background: (payment.paymentMethod || payment.type) === 'Online' ? '#3b82f6' : ((payment.paymentMethod || payment.type) === 'Cash' ? '#10b981' : '#9ca3af')
+                                                }}></span>
+                                                {payment.paymentMethod || payment.type || (payment.status === 'Pending' ? 'Awaiting' : 'Other')}
+                                            </div>
+                                        </td>
+                                        <td data-label="Amount">
+                                            <span style={{ fontWeight: '600', color: payment.status === 'Pending' ? '#f59e0b' : '#10b981' }}>
+                                                {formatCurrency(payment.amount)}
+                                            </span>
+                                        </td>
+                                        <td data-label="Status">
+                                            <span className={`py-status-pill ${payment.status?.toLowerCase() || 'success'}`}>
+                                                {payment.status || 'Completed'}
+                                            </span>
+                                        </td>
+                                        <td data-label="Actions">
+                                            <div style={{ display: 'flex', gap: '8px' }}>
+                                                {payment.status === 'Pending' && (
+                                                    <button
+                                                        className="py-action-btn collect"
+                                                        onClick={() => handleCollectCash(payment)}
+                                                        title="Mark as Paid (Cash)"
+                                                    >
+                                                        <IoCheckmarkCircleOutline size={18} />
+                                                        <span>Collect</span>
+                                                    </button>
+                                                )}
                                                 <button
-                                                    className="py-action-btn collect"
-                                                    onClick={() => handleCollectCash(payment)}
-                                                    title="Mark as Paid (Cash)"
+                                                    className="rn-icon-btn delete"
+                                                    onClick={() => handleDeletePayment(payment.id)}
+                                                    style={{ color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer' }}
+                                                    title="Delete Transaction"
                                                 >
-                                                    <IoCheckmarkCircleOutline size={18} />
-                                                    <span>Collect</span>
+                                                    <IoTrashOutline size={18} />
                                                 </button>
-                                            )}
-                                            <button
-                                                className="rn-icon-btn delete"
-                                                onClick={() => handleDeletePayment(payment.id)}
-                                                style={{ color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer' }}
-                                                title="Delete Transaction"
-                                            >
-                                                <IoTrashOutline size={18} />
-                                            </button>
-                                        </div>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))
+                            ) : (
+                                <tr>
+                                    <td colSpan="7" style={{ textAlign: 'center', padding: '40px', color: '#6b7280' }}>
+                                        No {activeTab.toLowerCase()} payment records found.
                                     </td>
                                 </tr>
-                            ))
-                        ) : (
-                            <tr>
-                                <td colSpan="7" style={{ textAlign: 'center', padding: '40px', color: '#6b7280' }}>
-                                    No {activeTab.toLowerCase()} payment records found.
-                                </td>
-                            </tr>
-                        )}
-                    </tbody>
-                </table>
+                            )}
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
     );

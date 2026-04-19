@@ -100,10 +100,14 @@ export default function PostsPage({ userId, setActiveTab }) {
     }, [userId]);
 
     const handleDeletePost = async (id, name) => {
+        if (!window.confirm(`Are you sure you want to delete "${name}"? This will remove the post completely.`)) return;
+        
         try {
             await deletePost(id);
+            alert("Post deleted successfully.");
         } catch (err) {
             console.error("Error deleting post: ", err);
+            alert("Failed to delete post. Please try again.");
         }
     };
 

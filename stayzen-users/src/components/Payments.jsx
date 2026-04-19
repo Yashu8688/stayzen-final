@@ -178,8 +178,7 @@ const Payments = () => {
                 description: `Rent Payment - ${payment.propertyName || 'Stay'}`,
                 handler: async function (response) {
                     try {
-                        const apiBase = import.meta.env.VITE_API_BASE_URL || "https://asia-south1-stayzen-dcc00.cloudfunctions.net";
-                        const VERIFY_URL = `${apiBase}/verifyRazorpayPayment`;
+                        const VERIFY_URL = import.meta.env.VITE_VERIFY_PAYMENT_URL || (import.meta.env.VITE_API_BASE_URL ? import.meta.env.VITE_API_BASE_URL.replace('createRazorpayOrder', 'verifyRazorpayPayment') : "https://asia-south1-stayzen-dcc00.cloudfunctions.net/verifyRazorpayPayment");
                         
                         const verifyRes = await fetch(VERIFY_URL, {
                             method: "POST",
@@ -368,7 +367,7 @@ const Payments = () => {
                                                 <div className="tx-icon"><CreditCard size={18} /></div>
                                                 <div>
                                                     <p className="tx-id">#{p.razorpayPaymentId?.slice(-8).toUpperCase() || p.id.slice(-8).toUpperCase()}</p>
-                                                    <p className="tx-method">{p.paymentMethod || (p.type === 'Online' ? 'Razorpay' : p.type) || 'Razorpay'}</p>
+                                                    <p className="tx-method">{p.paymentMethod === 'Razorpay' ? 'Online' : (p.paymentMethod || 'Online')}</p>
                                                 </div>
                                             </div>
                                         </td>
@@ -407,11 +406,63 @@ const Payments = () => {
                 </div>
             </div>
 
-            {/* Simple Receipt Modal - Re-using logic if needed */}
             <AnimatePresence>
                 {selectedPayment && (
-                    <motion.div className="receipt-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setSelectedPayment(null)}>
-                        {/* Modal content... */}
+                    <motion.div 
+                        className="receipt-overlay" 
+                        initial={{ opacity: 0 }} 
+                        animate={{ opacity: 1 }} 
+                        exit={{ opacity: 0 }} 
+                        onClick={() => setSelectedPayment(null)}
+                    >
+                        <motion.div 
+                            className="receipt-modal"
+                            initial={{ scale: 0.9, opacity: 0, y: 20 }}
+                            animate={{ scale: 1, opacity: 1, y: 0 }}
+                            exit={{ scale: 0.9, opacity: 0, y: 20 }}
+                            onClick={e => e.stopPropagation()}
+                        >
+                            <div className="receipt-top-banner">
+                                <div className="receipt-brand">
+                                    <Receipt size={24} />
+                                    <span>StayZen Transaction</span>
+                                </div>
+                                <button className="modal-close-btn" onClick={() => setSelectedPayment(null)}><X size={20} /></button>
+                            </div>
+
+                            <div className="receipt-body">
+                                <div className="amount-section">
+                                    <p className="label">Amount Paid</p>
+                                    <h1 className="amount">₹{parseAmount(selectedPayment.amount).toLocaleString()}</h1>
+                                    <div className="status-badge-inline success">Success</div>
+                                </div>
+
+                                <div className="info-grid">
+                                    <div className="info-item">
+                                        <span className="info-label">Property</span>
+                                        <span className="info-value">{selectedPayment.propertyName || 'StayZen Property'}</span>
+                                    </div>
+                                    <div className="info-item">
+                                        <span className="info-label">Transaction ID</span>
+                                        <span className="info-value mono">{selectedPayment.razorpayPaymentId || selectedPayment.id}</span>
+                                    </div>
+                                    <div className="info-item">
+                                        <span className="info-label">Date & Time</span>
+                                        <span className="info-value">{new Date(selectedPayment.createdAt || selectedPayment.date).toLocaleString()}</span>
+                                    </div>
+                                    <div className="info-item">
+                                        <span className="info-label">Payment Method</span>
+                                        <span className="info-value">{selectedPayment.paymentMethod === 'Razorpay' ? 'Online' : (selectedPayment.paymentMethod || 'Online')}</span>
+                                    </div>
+                                </div>
+
+                                <div className="receipt-footer-actions">
+                                    <button className="print-receipt-btn" onClick={() => window.print()}>
+                                        <Download size={18} /> Download PDF Receipt
+                                    </button>
+                                </div>
+                            </div>
+                        </motion.div>
                     </motion.div>
                 )}
             </AnimatePresence>

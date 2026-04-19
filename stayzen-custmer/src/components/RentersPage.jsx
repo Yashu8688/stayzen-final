@@ -17,10 +17,20 @@ export default function RentersPage({ userId }) {
     const [showHistoryModal, setShowHistoryModal] = React.useState(false);
     const [selectedRenterForHistory, setSelectedRenterForHistory] = React.useState(null);
 
-    const handleDeleteRenter = async (id) => {
-        if (!window.confirm("Are you sure you want to remove this renter?")) return;
+    const [showDeleteModal, setShowDeleteModal] = React.useState(false);
+    const [renterToDelete, setRenterToDelete] = React.useState(null);
+
+    const handleDeleteRenter = (renter) => {
+        setRenterToDelete(renter);
+        setShowDeleteModal(true);
+    };
+
+    const confirmDeleteRenter = async () => {
+        if (!renterToDelete) return;
         try {
-            await deleteRenter(id);
+            await deleteRenter(renterToDelete.id);
+            setShowDeleteModal(false);
+            setRenterToDelete(null);
         } catch (error) {
             console.error("Error deleting renter:", error);
         }
@@ -67,6 +77,64 @@ export default function RentersPage({ userId }) {
         } catch (error) {
             console.error("❌ Error fetching payment history:", error);
             setPaymentHistory([]);
+        }
+    };
+
+    const handleDeleteTransaction = async (payment) => {
+        if (!window.confirm(`Delete this transaction of ₹${payment.amount.toLocaleString()}?`)) return;
+        
+        try {
+            // 1. Delete the payment document
+            await deletePayment(payment.id);
+            
+            // 2. Update renter's paidAmount (Total paid - deleted amount)
+            const currentRenter = renters.find(r => r.id === (payment.renterId || selectedRenterForHistory?.id));
+            if (currentRenter) {
+                const newPaidTotal = Math.max(0, Number(currentRenter.paidAmount || 0) - Number(payment.amount));
+                
+                // Update in database using existing service
+                await updateRenterPayment(currentRenter.id, newPaidTotal, currentRenter.paymentType, currentRenter.rentAmount);
+            }
+
+            // 3. Refresh the history list locally
+            setPaymentHistory(prev => prev.filter(p => p.id !== payment.id));
+        } catch (error) {
+            console.error("Error deleting transaction:", error);
+            alert("Failed to delete transaction.");
+        }
+    };
+
+    const handleEditTransaction = async (payment) => {
+        const newAmountStr = window.prompt(`Edit amount for this transaction:`, payment.amount);
+        if (newAmountStr === null) return;
+        
+        const newAmount = Number(newAmountStr);
+        if (isNaN(newAmount)) {
+            alert("Please enter a valid number");
+            return;
+        }
+
+        try {
+            const difference = newAmount - Number(payment.amount);
+            
+            // 1. Update the payment document
+            await updatePayment(payment.id, { 
+                amount: newAmount,
+                description: `Updated from ₹${payment.amount} to ₹${newAmount}`
+            });
+            
+            // 2. Adjust renter's current paidAmount by the difference
+            const currentRenter = renters.find(r => r.id === (payment.renterId || selectedRenterForHistory?.id));
+            if (currentRenter) {
+                const newPaidTotal = Number(currentRenter.paidAmount || 0) + difference;
+                await updateRenterPayment(currentRenter.id, newPaidTotal, currentRenter.paymentType, currentRenter.rentAmount);
+            }
+
+            // 3. Refresh the history list locally
+            setPaymentHistory(prev => prev.map(p => p.id === payment.id ? { ...p, amount: newAmount } : p));
+        } catch (error) {
+            console.error("Error editing transaction:", error);
+            alert("Failed to update transaction.");
         }
     };
 
@@ -126,6 +194,8 @@ export default function RentersPage({ userId }) {
     const [paymentType, setPaymentType] = React.useState('Online');
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const [addPaymentAmount, setAddPaymentAmount] = React.useState(''); // New: Amount to add
+    const [isCorrectionMode, setIsCorrectionMode] = React.useState(false);
+    const [correctedTotalPaid, setCorrectedTotalPaid] = React.useState('');
 
     const openPaymentModal = (renter) => {
         setSelectedRenter(renter);
@@ -134,6 +204,8 @@ export default function RentersPage({ userId }) {
         setRentAmount(renter.rentAmount || 0);
         setPaymentType(renter.paymentType || 'Online');
         setAddPaymentAmount(''); // Reset add amount
+        setIsCorrectionMode(false);
+        setCorrectedTotalPaid(renter.paidAmount);
         setIsPaymentModalOpen(true);
     };
 
@@ -141,8 +213,11 @@ export default function RentersPage({ userId }) {
         if (!selectedRenter || isSubmitting) return;
         setIsSubmitting(true);
         try {
-            // Calculate new total paid = current paid + added amount
-            const newPaidAmount = Number(amountToPay) + Number(addPaymentAmount || 0);
+            // Calculate new total paid
+            const newPaidAmount = isCorrectionMode 
+                ? Number(correctedTotalPaid) 
+                : Number(amountToPay) + Number(addPaymentAmount || 0);
+            
             await processRenterPayment(
                 selectedRenter,
                 newPaidAmount,
@@ -346,7 +421,7 @@ export default function RentersPage({ userId }) {
                                             <div className="rn-action-btns" style={{ paddingRight: '0.5rem' }}>
                                                 <button className="rn-icon-btn" title="Payment History" onClick={() => openHistoryModal(renter)}><IoReceiptOutline size={18} /></button>
                                                 <button className="rn-icon-btn" title="Update Payment" onClick={() => openPaymentModal(renter)}><IoWalletOutline size={18} /></button>
-                                                <button className="rn-icon-btn delete" title="Remove Renter" onClick={() => handleDeleteRenter(renter.id)}><IoTrashOutline size={18} /></button>
+                                                <button className="rn-icon-btn delete" title="Remove Renter" onClick={() => handleDeleteRenter(renter)}><IoTrashOutline size={18} /></button>
                                             </div>
                                         </td>
                                     </tr>
@@ -521,16 +596,28 @@ export default function RentersPage({ userId }) {
                                     <strong className="summary-value">₹{Number(rentAmount).toLocaleString()}</strong>
                                 </div>
                                 <div className="summary-card">
-                                    <span className="summary-label">Already Paid</span>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+                                        <span className="summary-label">Already Paid</span>
+                                        <button 
+                                            onClick={() => setIsCorrectionMode(!isCorrectionMode)}
+                                            style={{ background: 'none', border: 'none', color: '#1aa79c', fontSize: '10px', fontWeight: '800', cursor: 'pointer', textDecoration: 'underline' }}
+                                        >
+                                            {isCorrectionMode ? 'Cancel Edit' : 'Edit Mistake?'}
+                                        </button>
+                                    </div>
                                     <strong className="summary-value paid">₹{Number(amountToPay).toLocaleString()}</strong>
                                 </div>
                                 <div className="summary-card">
                                     <span className="summary-label">+ Add Payment</span>
-                                    <strong className="summary-value input-preview">₹{Number(addPaymentAmount || 0).toLocaleString()}</strong>
+                                    <strong className="summary-value input-preview">₹{isCorrectionMode ? '0' : Number(addPaymentAmount || 0).toLocaleString()}</strong>
                                 </div>
                                 <div className="summary-card highlight-card">
                                     <span className="summary-label">New Total Paid</span>
-                                    <strong className="summary-value updated">₹{(Number(amountToPay) + Number(addPaymentAmount || 0)).toLocaleString()}</strong>
+                                    <strong className="summary-value updated">
+                                        ₹{isCorrectionMode 
+                                            ? Number(correctedTotalPaid || 0).toLocaleString() 
+                                            : (Number(amountToPay) + Number(addPaymentAmount || 0)).toLocaleString()}
+                                    </strong>
                                 </div>
                             </div>
 
@@ -557,20 +644,35 @@ export default function RentersPage({ userId }) {
                             </div>
 
                             <div className="rn-form-grid">
-                                <div className="rn-form-group">
-                                    <label>Add Payment Amount (₹)</label>
-                                    <div className="input-with-icon">
+                                {isCorrectionMode ? (
+                                    <div className="rn-form-group" style={{ gridColumn: 'span 2' }}>
+                                        <label style={{ color: '#ef4444' }}>MANUAL CORRECTION: SET TOTAL PAID (₹)</label>
                                         <input
                                             type="number"
                                             className="rn-form-input highlight"
-                                            value={addPaymentAmount}
-                                            onChange={(e) => setAddPaymentAmount(e.target.value)}
-                                            placeholder="Enter amount to add (e.g., 5000)"
-                                            min="0"
+                                            style={{ borderColor: '#ef4444' }}
+                                            value={correctedTotalPaid}
+                                            onChange={(e) => setCorrectedTotalPaid(e.target.value)}
+                                            placeholder="Enter the correct total amount paid"
                                         />
+                                        <p className="input-hint" style={{ color: '#ef4444' }}>Warning: This will override the current total paid amount to fix entry mistakes.</p>
                                     </div>
-                                    <p className="input-hint">Enter the amount received now. It will be added to the already paid amount.</p>
-                                </div>
+                                ) : (
+                                    <div className="rn-form-group">
+                                        <label>Add Payment Amount (₹)</label>
+                                        <div className="input-with-icon">
+                                            <input
+                                                type="number"
+                                                className="rn-form-input highlight"
+                                                value={addPaymentAmount}
+                                                onChange={(e) => setAddPaymentAmount(e.target.value)}
+                                                placeholder="Enter amount to add (e.g., 5000)"
+                                                min="0"
+                                            />
+                                        </div>
+                                        <p className="input-hint">Enter the amount received now. It will be added to the already paid amount.</p>
+                                    </div>
+                                )}
 
                                 <div className="rn-form-group">
                                     <label>Payment Method</label>
@@ -609,9 +711,13 @@ export default function RentersPage({ userId }) {
                             <button
                                 className={`rn-save-btn ${isSubmitting ? 'loading' : ''}`}
                                 onClick={handleUpdatePayment}
-                                disabled={isSubmitting || !addPaymentAmount}
+                                disabled={isSubmitting || (!addPaymentAmount && !isCorrectionMode)}
                             >
-                                {isSubmitting ? 'Processing...' : `Add ₹${Number(addPaymentAmount || 0).toLocaleString()} & Save`}
+                                {isSubmitting ? 'Processing...' : (
+                                    isCorrectionMode 
+                                    ? `Correct Total to ₹${Number(correctedTotalPaid || 0).toLocaleString()}` 
+                                    : `Add ₹${Number(addPaymentAmount || 0).toLocaleString()} & Save`
+                                )}
                             </button>
                         </div>
                     </div>
@@ -696,16 +802,36 @@ export default function RentersPage({ userId }) {
                                                         {payment.type || 'Standard Payment'} • {payment.paymentMethod || 'Online'}
                                                     </div>
                                                 </div>
-                                            </div>
-                                            <div style={{ textAlign: 'right' }}>
-                                                <div className="history-amount">{formatCurrency(payment.amount)}</div>
-                                                <div style={{
-                                                    fontSize: '10px',
-                                                    fontWeight: '700',
-                                                    textTransform: 'uppercase',
-                                                    color: payment.status === 'Completed' ? '#10b981' : '#f59e0b'
-                                                }}>
-                                                    {payment.status || 'Completed'}
+                                                <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px' }}>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                                        <div className="history-amount">{formatCurrency(payment.amount)}</div>
+                                                        <div className="history-quick-actions" style={{ display: 'flex', gap: '4px' }}>
+                                                            <button 
+                                                                className="rn-icon-btn edit-small" 
+                                                                onClick={() => handleEditTransaction(payment)}
+                                                                title="Edit amount"
+                                                                style={{ color: '#1aa79c', padding: '4px', background: '#f0fdfa', borderRadius: '6px', border: 'none', display: 'flex' }}
+                                                            >
+                                                                <IoCreateOutline size={14} />
+                                                            </button>
+                                                            <button 
+                                                                className="rn-icon-btn delete-small" 
+                                                                onClick={() => handleDeleteTransaction(payment)}
+                                                                title="Delete this transaction"
+                                                                style={{ color: '#ef4444', padding: '4px', background: '#fef2f2', borderRadius: '6px', border: 'none', display: 'flex' }}
+                                                            >
+                                                                <IoTrashOutline size={14} />
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                    <div style={{
+                                                        fontSize: '10px',
+                                                        fontWeight: '700',
+                                                        textTransform: 'uppercase',
+                                                        color: payment.status === 'Completed' ? '#10b981' : '#f59e0b'
+                                                    }}>
+                                                        {payment.status || 'Completed'}
+                                                    </div>
                                                 </div>
                                             </div>
                                         </div>
@@ -727,6 +853,52 @@ export default function RentersPage({ userId }) {
                     </div>
                 </div>
             )}
-        </div >
+
+            {/* Delete Confirmation Modal */}
+            {showDeleteModal && (
+                <div className="rn-modal-overlay">
+                    <div className="rn-modal-content delete-modal">
+                        <div className="rn-modal-header delete-header">
+                            <div className="delete-icon-outer">
+                                <IoTrashOutline size={24} />
+                            </div>
+                            <h3>Remove Renter</h3>
+                            <button className="rn-close-btn" onClick={() => setShowDeleteModal(false)}>
+                                <IoCloseOutline size={24} />
+                            </button>
+                        </div>
+
+                        <div className="rn-modal-inner">
+                            <div className="delete-confirm-body">
+                                <h4>
+                                    Are you sure you want to remove this renter from this {renterToDelete?.property?.toLowerCase().includes('pg') ? 'PG' : (renterToDelete?.property?.toLowerCase().includes('apartment') ? 'Apartment' : 'Property')} completely?
+                                </h4>
+                                <p>This will also cancel any active bookings for <strong>{renterToDelete?.name}</strong>. Their data will no longer appear in your active renters list.</p>
+
+                                <div className="delete-info-box">
+                                    <div className="info-row">
+                                        <span>Renter Name</span>
+                                        <strong>{renterToDelete?.name}</strong>
+                                    </div>
+                                    <div className="info-row">
+                                        <span>Property</span>
+                                        <strong>{renterToDelete?.property}</strong>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="rn-modal-footer">
+                            <button className="rn-secondary-btn" onClick={() => setShowDeleteModal(false)}>
+                                Not now, cancel
+                            </button>
+                            <button className="rn-delete-btn" onClick={confirmDeleteRenter}>
+                                Yes, Remove Completely
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+        </div>
     );
 }

@@ -194,6 +194,29 @@
   100% { background-position: -200% 0; }
 }
 
+.empty-blogs {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 120px 20px;
+  background: white;
+  border-radius: 32px;
+  border: 1px dashed #e2e8f0;
+}
+
+.empty-blogs h2 {
+  font-size: 32px;
+  font-weight: 800;
+  color: #1a1a1a;
+  margin-bottom: 12px;
+  letter-spacing: -1px;
+}
+
+.empty-blogs p {
+  font-size: 18px;
+  color: #64748b;
+  font-weight: 500;
+}
+
 @media (max-width: 768px) {
   .blogs-root {
     padding: 80px 20px 60px;

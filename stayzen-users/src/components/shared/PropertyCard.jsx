@@ -34,17 +34,17 @@ const PropertyCard = memo(({ item, isFavorite, onToggleFavorite, compact, onStar
     }
 
     const currentTitle = (item.name || item.propertyName || '').toLowerCase();
-    let specificRent = null;
+    let matchingUnit = null;
     
     if (item.bhkAllocations) {
-        const matchingAlloc = item.bhkAllocations.find(a => currentTitle.includes(a.bhkType.toLowerCase()));
-        if (matchingAlloc) specificRent = matchingAlloc.pricePerUnit;
+        matchingUnit = item.bhkAllocations.find(a => currentTitle.includes(a.bhkType.toLowerCase()));
     } else if (item.roomConfigurations) {
-        const matchingConf = item.roomConfigurations.find(c => currentTitle.includes(c.type.toLowerCase()));
-        if (matchingConf) specificRent = matchingConf.rentAmount;
+        matchingUnit = item.roomConfigurations.find(c => currentTitle.includes(c.type.toLowerCase()));
     }
 
-    let displayRent = specificRent || item.price || item.rent || item.monthlyRent || item.dailyRent || '';
+    const specificVacancy = matchingUnit ? (Number(matchingUnit.vacancy) || 0) : (Number(item.emptyUnits) || 0);
+
+    let displayRent = (matchingUnit?.pricePerUnit || matchingUnit?.rentAmount) || item.price || item.rent || item.monthlyRent || item.dailyRent || '';
     if (!displayRent && minRent !== Infinity) {
         displayRent = `₹${minRent}`;
     }
@@ -149,17 +149,23 @@ const PropertyCard = memo(({ item, isFavorite, onToggleFavorite, compact, onStar
                     </div>
                 </div>
 
+                <div className="vacancy-strip">
+                    <div className="loc-left">
+                        <MapPin size={14} />
+                        <span className="addr-txt">
+                            {item.address?.area ? `${item.address.area}, ${item.city}` : (item.location || item.city)}
+                        </span>
+                    </div>
+                    <span className={`vacancy-tag ${specificVacancy > 0 ? (specificVacancy < 3 ? 'low' : 'available') : 'full'}`}>
+                        {specificVacancy > 0 ? `${specificVacancy} ${matchingUnit ? (matchingUnit.bhkType || matchingUnit.type) : (item.propertyType === 'Apartment' ? 'Flats' : 'Rooms')} Left` : 'Sold Out'}
+                    </span>
+                </div>
+
                 <div className="prop-info-stack">
                     <p className="info-line-1">
                         {item.postType === 'roommate'
                             ? `${item.sharingType} • ${item.posterGender} @ ${item.propertyName || 'Property'}`
-                            : `${item.city || 'Tirupati'} | Rated: ${item.rating || '4.8'}`
-                        }
-                    </p>
-                    <p className="info-line-2">
-                        {item.postType === 'roommate'
-                            ? `Seeking: ${item.preferredGender} • ${item.posterOccupation || 'Resident'}`
-                            : `${item.roomType || item.unitType || 'Premium Space'} | ${item.furnitureProvided || 'AC, WiFi, Food'}`
+                            : `${item.roomType || item.unitType || (item.propertyType === 'Apartment' ? 'Flat' : 'Room')} | ${item.furnitureProvided || 'Semi-Furnished'}`
                         }
                     </p>
                 </div>

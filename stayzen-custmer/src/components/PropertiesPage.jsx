@@ -17,7 +17,7 @@ import './properties.css';
 import PropertyRegistrationModal from './PropertyRegistrationModal';
 
 import { auth } from '../firebase';
-import { subscribeToProperties, addProperty, addPost, deleteProperty, deletePost, compressImage, uploadImage, requestPropertyEdit, subscribeToRenters, addRenter, updateRenter, deleteRenter, getUserProfile } from '../services/dataService';
+import { subscribeToProperties, addProperty, addPost, deleteProperty, deletePost, compressImage, uploadImage, requestPropertyEdit, subscribeToRenters, addRenter, updateRenter, deleteRenter, getUserProfile, subscribeToBankStatus } from '../services/dataService';
 
 export default function PropertiesPage({ userId, setActiveTab }) {
     const [activeFilter, setActiveFilter] = React.useState('All');
@@ -41,6 +41,7 @@ export default function PropertiesPage({ userId, setActiveTab }) {
     const [selectedImages, setSelectedImages] = React.useState([]);
     const [imagePreviews, setImagePreviews] = React.useState([]);
     const [errorFields, setErrorFields] = React.useState([]);
+    const [bankStatus, setBankStatus] = React.useState(null);
 
     React.useEffect(() => {
         const uid = userId || auth.currentUser?.uid;
@@ -55,9 +56,15 @@ export default function PropertiesPage({ userId, setActiveTab }) {
             setAllRenters(data);
         });
 
+        // Bank status subscription
+        const unsubscribeBank = subscribeToBankStatus(uid, (status) => {
+            setBankStatus(status);
+        });
+
         return () => {
             unsubscribeProperties();
             if (unsubscribeRenters) unsubscribeRenters();
+            unsubscribeBank();
         };
     }, [userId]);
 
@@ -789,13 +796,23 @@ export default function PropertiesPage({ userId, setActiveTab }) {
         }
     };
 
-    const handleDeleteRenter = async (renterId) => {
-        if (window.confirm("Are you sure you want to remove this person?")) {
-            try {
-                await deleteRenter(renterId);
-            } catch (error) {
-                console.error("Error deleting renter:", error);
-            }
+    const [renterToDelete, setRenterToDelete] = React.useState(null);
+    const [showDeleteModal, setShowDeleteModal] = React.useState(false);
+
+    const handleDeleteRenter = (renter) => {
+        setRenterToDelete(renter);
+        setShowDeleteModal(true);
+    };
+
+    const confirmDeleteRenter = async () => {
+        if (!renterToDelete) return;
+        try {
+            await deleteRenter(renterToDelete.id);
+            setShowDeleteModal(false);
+            setRenterToDelete(null);
+        } catch (error) {
+            console.error("Error deleting renter:", error);
+            alert("Failed to delete renter");
         }
     };
 
@@ -911,7 +928,7 @@ export default function PropertiesPage({ userId, setActiveTab }) {
                                     <div className="pp-meta-tags">
                                         <span className="pp-meta-tag">UNITS <strong>{property.units}</strong></span>
                                         <span className="pp-meta-tag">MANAGER <strong>{property.manager}</strong></span>
-                                        <span className="pp-meta-tag">TYPE <strong>{property.type}</strong></span>
+                                        <span className="pp-meta-tag">TYPE <strong>{property.type === 'Room' ? 'Hotel' : property.type}</strong></span>
                                     </div>
                                 </div>
 
@@ -941,12 +958,26 @@ export default function PropertiesPage({ userId, setActiveTab }) {
                                             Edit
                                         </button>
                                         <button
-                                            className={`pp-btn-filled ${(property.status !== 'Approved' || property.editStatus === 'Pending Approval') ? 'disabled' : ''}`}
-                                            disabled={property.status !== 'Approved' || property.editStatus === 'Pending Approval'}
-                                            onClick={() => handlePublishClick(property)}
-                                            style={(property.status !== 'Approved' || property.editStatus === 'Pending Approval') ? { opacity: 0.5, cursor: 'not-allowed' } : {}}
+                                            className={`pp-btn-filled ${(property.editStatus === 'Pending Approval' || bankStatus === 'Pending' || (property.status !== 'Approved' && bankStatus !== 'Not Submitted')) ? 'disabled' : ''}`}
+                                            disabled={property.editStatus === 'Pending Approval' || bankStatus === 'Pending' || (property.status !== 'Approved' && bankStatus !== 'Not Submitted')}
+                                            onClick={() => {
+                                                if (bankStatus === 'Not Submitted') {
+                                                    setActiveTab('bank');
+                                                } else {
+                                                    handlePublishClick(property);
+                                                }
+                                            }}
+                                            style={(property.editStatus === 'Pending Approval' || bankStatus === 'Pending' || (property.status !== 'Approved' && bankStatus !== 'Not Submitted')) ? { opacity: 0.5, cursor: 'not-allowed' } : { cursor: 'pointer' }}
                                         >
-                                            {property.editStatus === 'Pending Approval' ? 'Edit Pending' : 'Publish Post'}
+                                            {property.editStatus === 'Pending Approval' ? 'Edit Pending' : 
+                                             (bankStatus === 'Pending' ? 'Verifying Bank' : 
+                                              (bankStatus === 'Not Submitted' ? (
+                                                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                                      <IoCashOutline size={16} />
+                                                      Bank Details Required
+                                                  </div>
+                                              ) :
+                                               (property.status === 'Processing' ? 'Under Review' : 'Publish Post')))}
                                         </button>
                                         <button
                                             className="pp-btn-outline"
@@ -1956,28 +1987,33 @@ export default function PropertiesPage({ userId, setActiveTab }) {
                                     </div>
                                 </div>
 
-                                <div className="pp-form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '20px' }}>
-                                    <div className="pp-form-group">
-                                        <label>AC Available</label>
-                                        <select name="isProvidingAC" value={publishDetails.isProvidingAC} onChange={handlePublishInputChange} className="pp-form-select">
-                                            <option value="Yes">Yes</option>
-                                            <option value="No">No</option>
-                                        </select>
+                                {publishDetails.propertyType !== 'Apartment' && (
+                                    <div className="pp-form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '20px' }}>
+                                        <div className="pp-form-group">
+                                            <label>AC Available</label>
+                                            <select name="isProvidingAC" value={publishDetails.isProvidingAC} onChange={handlePublishInputChange} className="pp-form-select">
+                                                <option value="Yes">Yes</option>
+                                                <option value="No">No</option>
+                                            </select>
+                                        </div>
+                                        <div className="pp-form-group">
+                                            <label>WiFi Provided</label>
+                                            <select name="wifiAvailable" value={publishDetails.wifiAvailable} onChange={handlePublishInputChange} className="pp-form-select">
+                                                <option value="Yes">Yes</option>
+                                                <option value="No">No</option>
+                                            </select>
+                                        </div>
+                                        <div className="pp-form-group">
+                                            <label>Cooking</label>
+                                            <select name="individualCooking" value={publishDetails.individualCooking} onChange={handlePublishInputChange} className="pp-form-select">
+                                                <option value="Yes">Yes</option>
+                                                <option value="No">No</option>
+                                            </select>
+                                        </div>
                                     </div>
-                                    <div className="pp-form-group">
-                                        <label>WiFi Provided</label>
-                                        <select name="wifiAvailable" value={publishDetails.wifiAvailable} onChange={handlePublishInputChange} className="pp-form-select">
-                                            <option value="Yes">Yes</option>
-                                            <option value="No">No</option>
-                                        </select>
-                                    </div>
-                                    <div className="pp-form-group">
-                                        <label>Cooking</label>
-                                        <select name="individualCooking" value={publishDetails.individualCooking} onChange={handlePublishInputChange} className="pp-form-select">
-                                            <option value="Yes">Yes</option>
-                                            <option value="No">No</option>
-                                        </select>
-                                    </div>
+                                )}
+
+                                <div className="pp-form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '20px' }}>
                                     <div className="pp-form-group">
                                         <label>Notice Period</label>
                                         <select name="noticePeriod" value={publishDetails.noticePeriod} onChange={handlePublishInputChange} className="pp-form-select">
@@ -2304,8 +2340,8 @@ export default function PropertiesPage({ userId, setActiveTab }) {
                                     <div>
                                         <h4 style={{ color: '#1aa79c', marginBottom: '10px' }}>Owner / Manager</h4>
                                         <p style={{ margin: '5px 0', fontSize: '15px' }}><strong>Name:</strong> {viewingProperty.manager}</p>
-                                        <p style={{ margin: '5px 0', fontSize: '15px' }}><strong>Phone:</strong> {viewingProperty.contactNumber}</p>
                                         <p style={{ margin: '5px 0', fontSize: '15px' }}><strong>Email:</strong> {viewingProperty.email}</p>
+                                        <p style={{ margin: '5px 0', fontSize: '15px' }}><strong>Manager Ph:</strong> {viewingProperty.contactNumber}</p>
                                     </div>
                                     <div>
                                         <h4 style={{ color: '#1aa79c', marginBottom: '10px' }}>Property Info</h4>
@@ -2317,19 +2353,28 @@ export default function PropertiesPage({ userId, setActiveTab }) {
 
                                 <div style={{ marginBottom: '25px' }}>
                                     <h4 style={{ color: '#1aa79c', marginBottom: '10px' }}>Financials & Units</h4>
-                                    <div style={{ display: 'flex', gap: '40px' }}>
-                                        <p style={{ margin: '5px 0', fontSize: '15px' }}><strong>{viewingProperty.rentType || 'Monthly'} Rent:</strong> {viewingProperty.rent}</p>
+                                    <div style={{ display: 'flex', gap: '40px', flexWrap: 'wrap' }}>
+                                        {viewingProperty.isLive && (
+                                            <p style={{ margin: '5px 0', fontSize: '15px' }}><strong>{viewingProperty.rentType || 'Monthly'} Rent:</strong> ₹{viewingProperty.rent}</p>
+                                        )}
                                         <p style={{ margin: '5px 0', fontSize: '15px' }}><strong>Total {viewingProperty.type === 'Apartment' ? 'Flats' : 'Rooms'}:</strong> {viewingProperty.units}</p>
+                                        {viewingProperty.isLive && viewingProperty.emptyUnits !== undefined && (
+                                            <p style={{ margin: '5px 0', fontSize: '15px' }}><strong>Current Vacancy:</strong> {viewingProperty.emptyUnits}</p>
+                                        )}
                                     </div>
                                 </div>
 
                                 <div style={{ marginBottom: '25px' }}>
                                     <h4 style={{ color: '#1aa79c', marginBottom: '10px' }}>Address Details</h4>
-                                    <p style={{ margin: '5px 0', fontSize: '15px' }}><strong>Area:</strong> {viewingProperty.address?.area || 'N/A'}</p>
-                                    <p style={{ margin: '5px 0', fontSize: '15px' }}><strong>City:</strong> {viewingProperty.address?.city || 'N/A'}</p>
-                                    <p style={{ margin: '5px 0', fontSize: '15px' }}><strong>State:</strong> {viewingProperty.address?.state || 'N/A'}</p>
+                                    <p style={{ margin: '5px 0', fontSize: '15px' }}><strong>Full Address:</strong> {viewingProperty.fullAddress || viewingProperty.address?.fullAddress || 'N/A'}</p>
+                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginTop: '10px' }}>
+                                        <p style={{ margin: '0', fontSize: '14px' }}><strong>Area:</strong> {viewingProperty.address?.area || 'N/A'}</p>
+                                        <p style={{ margin: '0', fontSize: '14px' }}><strong>Pincode:</strong> {viewingProperty.address?.pincode || 'N/A'}</p>
+                                        <p style={{ margin: '0', fontSize: '14px' }}><strong>City:</strong> {viewingProperty.address?.city || 'N/A'}</p>
+                                        <p style={{ margin: '0', fontSize: '14px' }}><strong>State:</strong> {viewingProperty.address?.state || 'N/A'}</p>
+                                    </div>
                                     {viewingProperty.googleMapsLink && (
-                                        <div style={{ marginTop: '10px' }}>
+                                        <div style={{ marginTop: '15px' }}>
                                             <a
                                                 href={viewingProperty.googleMapsLink}
                                                 target="_blank"
@@ -2340,38 +2385,72 @@ export default function PropertiesPage({ userId, setActiveTab }) {
                                                     gap: '6px',
                                                     color: '#1aa79c',
                                                     textDecoration: 'none',
-                                                    fontWeight: '600',
-                                                    fontSize: '14px',
-                                                    padding: '8px 12px',
-                                                    borderRadius: '6px',
-                                                    background: 'rgba(26, 167, 156, 0.1)',
+                                                    fontWeight: '700',
+                                                    fontSize: '13px',
+                                                    padding: '10px 16px',
+                                                    borderRadius: '10px',
+                                                    background: 'rgba(26, 167, 156, 0.08)',
+                                                    border: '1px solid rgba(26, 167, 156, 0.2)',
                                                     transition: 'all 0.2s'
                                                 }}
-                                                onMouseOver={(e) => e.currentTarget.style.background = 'rgba(26, 167, 156, 0.2)'}
-                                                onMouseOut={(e) => e.currentTarget.style.background = 'rgba(26, 167, 156, 0.1)'}
                                             >
                                                 <IoMapOutline size={18} />
-                                                View on Google Maps
+                                                Locate on Google Maps
                                             </a>
                                         </div>
                                     )}
                                 </div>
 
-                                <div>
-                                    <h4 style={{ color: '#1aa79c', marginBottom: '10px' }}>Amenities & Features</h4>
-                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px', marginBottom: '20px' }}>
-                                        {viewingProperty.type === 'Apartment' ? (
-                                            <>
-                                                <p style={{ margin: '5px 0', fontSize: '15px' }}><strong>Lift:</strong> {viewingProperty.features?.lift || 'No'}</p>
-                                                <p style={{ margin: '5px 0', fontSize: '15px' }}><strong>Parking:</strong> {viewingProperty.features?.parking || 'No'}</p>
-                                            </>
-                                        ) : (
-                                            <>
-                                                <p style={{ margin: '5px 0', fontSize: '15px' }}><strong>PG Type:</strong> {viewingProperty.features?.pgType || 'N/A'}</p>
-                                                <p style={{ margin: '5px 0', fontSize: '15px' }}><strong>AC:</strong> {viewingProperty.features?.ac || 'No'}</p>
-                                            </>
-                                        )}
+                                {viewingProperty.bankDetails && (
+                                    <div style={{ marginBottom: '25px' }}>
+                                        <h4 style={{ color: '#1aa79c', marginBottom: '10px' }}>Bank Account Payouts</h4>
+                                        <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+                                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                                                <div>
+                                                    <span style={{ fontSize: '12px', color: '#64748b', display: 'block' }}>Holder Name</span>
+                                                    <span style={{ fontSize: '14px', fontWeight: '700', color: '#1e293b' }}>{viewingProperty.bankDetails.accountHolderName}</span>
+                                                </div>
+                                                <div>
+                                                    <span style={{ fontSize: '12px', color: '#64748b', display: 'block' }}>Bank</span>
+                                                    <span style={{ fontSize: '14px', fontWeight: '700', color: '#1e293b' }}>{viewingProperty.bankDetails.bankName}</span>
+                                                </div>
+                                                <div>
+                                                    <span style={{ fontSize: '12px', color: '#64748b', display: 'block' }}>Account Number</span>
+                                                    <span style={{ fontSize: '14px', fontWeight: '700', color: '#1e293b' }}>***{viewingProperty.bankDetails.accountNumber?.slice(-4)}</span>
+                                                </div>
+                                                <div>
+                                                    <span style={{ fontSize: '12px', color: '#64748b', display: 'block' }}>IFSC Code</span>
+                                                    <span style={{ fontSize: '14px', fontWeight: '700', color: '#1e293b' }}>{viewingProperty.bankDetails.ifscCode}</span>
+                                                </div>
+                                            </div>
+                                            <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                                <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: viewingProperty.bankStatus === 'Linked' ? '#10b981' : '#f59e0b' }}></div>
+                                                <span style={{ fontSize: '11px', fontWeight: '800', color: viewingProperty.bankStatus === 'Linked' ? '#065f46' : '#92400e', textTransform: 'uppercase' }}>
+                                                    Payout Status: {viewingProperty.bankStatus || 'Processing'}
+                                                </span>
+                                            </div>
+                                        </div>
                                     </div>
+                                )}
+
+                                {(viewingProperty.isLive || viewingProperty.type === 'PGs') && (
+                                    <div>
+                                        <h4 style={{ color: '#1aa79c', marginBottom: '10px' }}>Amenities & Features</h4>
+                                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px', marginBottom: '20px' }}>
+                                            {viewingProperty.type === 'Apartment' ? (
+                                                <>
+                                                    <p style={{ margin: '5px 0', fontSize: '15px' }}><strong>Lift:</strong> {viewingProperty.features?.lift || viewingProperty.liftAvailable || 'No'}</p>
+                                                    <p style={{ margin: '5px 0', fontSize: '15px' }}><strong>Parking:</strong> {viewingProperty.features?.parking || viewingProperty.parkingSpace || 'No'}</p>
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <p style={{ margin: '5px 0', fontSize: '15px' }}><strong>PG Type:</strong> {viewingProperty.features?.pgType || 'N/A'}</p>
+                                                    <p style={{ margin: '5px 0', fontSize: '15px' }}><strong>AC:</strong> {viewingProperty.features?.ac || 'No'}</p>
+                                                </>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
 
                                     {(viewingProperty.roomConfigurations?.length > 0 || viewingProperty.bhkAllocations?.length > 0) && (
                                         <div style={{ background: '#f8fafc', padding: '15px', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
@@ -2409,9 +2488,8 @@ export default function PropertiesPage({ userId, setActiveTab }) {
                                         </div>
                                     )}
                                 </div>
-                            </div>
-
-                            <div className="pp-modal-footer" style={{ borderTop: '1px solid #f3f4f6', padding: '16px 24px', background: '#f9fafb', display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
+                                
+                                <div className="pp-modal-footer" style={{ borderTop: '1px solid #f3f4f6', padding: '16px 24px', background: '#f9fafb', display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
                                 <button
                                     className="pp-secondary-btn"
                                     onClick={() => {
@@ -2529,7 +2607,7 @@ export default function PropertiesPage({ userId, setActiveTab }) {
                                                             <td style={{ padding: '12px 16px', textAlign: 'center' }}>
                                                                 <div style={{ display: 'flex', gap: '10px', justifyContent: 'center' }}>
                                                                     <button onClick={() => handleOpenRenterForm(renter)} style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer' }}><IoCreateOutline size={18} /></button>
-                                                                    <button onClick={() => handleDeleteRenter(renter.id)} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer' }}><IoTrashOutline size={18} /></button>
+                                                                    <button onClick={() => handleDeleteRenter(renter)} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer' }}><IoTrashOutline size={18} /></button>
                                                                 </div>
                                                             </td>
                                                         </tr>
@@ -2706,6 +2784,51 @@ export default function PropertiesPage({ userId, setActiveTab }) {
                 )
             }
 
+            {/* Delete Confirmation Modal */}
+            {showDeleteModal && (
+                <div className="rn-modal-overlay">
+                    <div className="rn-modal-content delete-modal">
+                        <div className="rn-modal-header delete-header">
+                            <div className="delete-icon-outer">
+                                <IoTrashOutline size={24} />
+                            </div>
+                            <h3>Remove Renter</h3>
+                            <button className="pp-close-btn" style={{ position: 'absolute', top: '24px', right: '24px', background: 'none', border: 'none', cursor: 'pointer', color: '#94a3b8' }} onClick={() => setShowDeleteModal(false)}>
+                                <IoCloseOutline size={24} />
+                            </button>
+                        </div>
+
+                        <div className="rn-modal-inner">
+                            <div style={{ textAlign: 'center' }}>
+                                <h4 style={{ fontSize: '1.05rem', fontWeight: '700', color: '#334155', marginBottom: '1rem' }}>
+                                    Are you sure you want to remove this renter from this {renterToDelete?.property?.toLowerCase().includes('pg') ? 'PG' : (renterToDelete?.property?.toLowerCase().includes('apartment') ? 'Apartment' : 'Property')} completely?
+                                </h4>
+                                <p style={{ fontSize: '0.9rem', color: '#64748b', marginBottom: '1.5rem' }}>This will also cancel any active bookings for <strong>{renterToDelete?.name}</strong>. Their data will no longer appear in your active renters list.</p>
+
+                                <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '16px', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
+                                        <span style={{ color: '#94a3b8' }}>Renter Name</span>
+                                        <strong>{renterToDelete?.name}</strong>
+                                    </div>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
+                                        <span style={{ color: '#94a3b8' }}>Property</span>
+                                        <strong>{renterToDelete?.property}</strong>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="pp-modal-footer" style={{ padding: '20px 24px', borderTop: '1px solid #f1f5f9', display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
+                            <button className="pp-secondary-btn" onClick={() => setShowDeleteModal(false)}>
+                                Cancel
+                            </button>
+                            <button className="pp-primary-btn" style={{ background: '#ef4444', color: 'white', borderColor: '#ef4444' }} onClick={confirmDeleteRenter}>
+                                Yes, Remove
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div >
     );
 }

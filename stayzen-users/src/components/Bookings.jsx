@@ -1,25 +1,111 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { auth } from '../firebase';
-import { subscribeToUserBookings, deleteBooking, addPaymentRecord, getPaymentByBookingId } from '../services/dataService';
+import { subscribeToUserBookings, deleteBooking, getPaymentByBookingId } from '../services/dataService';
 import {
     Calendar,
     MapPin,
-    CreditCard,
-    Trash2,
     CalendarCheck,
     Clock,
-    User,
-    Users,
-    Briefcase,
-    ChevronRight,
     Search,
     ArrowRight,
     Receipt,
     X
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { getPropertyById } from '../services/dataService';
 import './Bookings.css';
+
+const BookingCard = ({ booking, index, activeTab, handlePayment, handleCancel, handleViewReceipt }) => {
+    const [propertyData, setPropertyData] = useState(null);
+
+    useEffect(() => {
+        if (booking.propertyId) {
+            getPropertyById(booking.propertyId).then(data => {
+                if (data) setPropertyData(data);
+            }).catch(err => console.error("Enrichment Error:", err));
+        }
+    }, [booking.propertyId]);
+
+    const displayImage = 
+        (propertyData?.images && propertyData.images[0]) || 
+        (propertyData?.propertyImage) ||
+        (booking.images && booking.images[0]) || 
+        booking.propertyThumbnail || 
+        booking.propertyImage || 
+        (booking.image && !booking.image.includes('images.unsplash.com/photo-1512917774080-9991f1c4c750') ? booking.image : 'https://images.unsplash.com/photo-1555505019-8c3f4c19e309?auto=format&fit=crop&q=80&w=800');
+
+    return (
+        <motion.div
+            className="intel-booking-card-v3"
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95 }}
+            transition={{ delay: index * 0.05 }}
+        >
+            <div className="card-media-v3">
+                <img src={displayImage} alt={booking.propertyName} />
+                <div className={`status-badge-v3 ${booking.status?.toLowerCase() || 'pending'}`}>
+                    {booking.status === 'Advance Paid' ? 'Verification Pending' : (booking.status || 'Pending')}
+                </div>
+            </div>
+
+            <div className="card-content-v3">
+                <div className="card-header-v3">
+                    <h3 className="title-v3">{booking.propertyName}</h3>
+                    <div className="meta-row-v3">
+                        <span className="meta-tag"><MapPin size={12} /> {booking.location}</span>
+                        <span className="meta-tag"><Calendar size={12} /> {new Date(booking.moveInDate || booking.createdAt).toLocaleDateString()}</span>
+                    </div>
+                </div>
+
+                <div className="price-info-v3">
+                    <div className="price-item">
+                        <span className="p-label">Deposit/Advance</span>
+                        <span className="p-value">₹{booking.advance && booking.advance !== '0' ? booking.advance : '1,000'}</span>
+                    </div>
+                </div>
+
+                <div className="card-footer-v3">
+                    {activeTab === 'Pending' ? (
+                        <div className="action-stack-v3">
+                            {booking.status === 'Rejected' || booking.status === 'Cancelled' ? (
+                                <div className={`status-alert-v3 ${booking.status.toLowerCase()}`}>
+                                    {booking.status === 'Rejected' ? 'Application Rejected' : 'Cancelled'}
+                                </div>
+                            ) : (
+                                <>
+                                    {booking.status !== 'Advance Paid' ? (
+                                        <button className="btn-pay-v3" onClick={() => handlePayment(booking)}>
+                                            Complete Payment
+                                        </button>
+                                    ) : (
+                                        <div className="status-wait-v3">
+                                            <Clock size={16} /> Waiting for Owner Approval
+                                        </div>
+                                    )}
+                                    <button className="btn-cancel-v3" onClick={() => handleCancel(booking.id)}>
+                                        Cancel Booking
+                                    </button>
+                                </>
+                            )}
+                        </div>
+                    ) : (
+                        <div className="action-stack-v3">
+                            <button className="btn-receipt-v3" onClick={() => handleViewReceipt(booking)}>
+                                <Receipt size={16} /> Transaction Receipt
+                            </button>
+                        </div>
+                    )}
+                    
+                    <Link to={`/property/${booking.propertyId || booking.originalId}`} className="btn-details-link">
+                        View Details <ArrowRight size={14} />
+                    </Link>
+                </div>
+            </div>
+        </motion.div>
+    );
+};
 
 const Bookings = () => {
     const [activeTab, setActiveTab] = useState('Pending');
@@ -54,8 +140,7 @@ const Bookings = () => {
     const handleCancel = async (id) => {
         if (window.confirm("Are you sure you want to cancel this booking?")) {
             try {
-                // Instead of deleting, we update status to 'Cancelled' for record keeping
-                await deleteBooking(id); // Keeping delete for now if that's the established pattern, but user might want it to stay
+                await deleteBooking(id);
             } catch (error) {
                 console.error("Cancel Error:", error);
                 alert("Failed to cancel booking.");
@@ -64,7 +149,6 @@ const Bookings = () => {
     };
 
     const handlePayment = (booking) => {
-        // Use defined advance, or default to 1000 if explicitly 0 or missing
         let rawAmount = booking.advance;
         if (!rawAmount || rawAmount === '0' || rawAmount === 0) {
             rawAmount = '1000';
@@ -152,7 +236,6 @@ const Bookings = () => {
     return (
         <div className="intel-dashboard bookings-view">
             <div className="intel-content-wrapper">
-
                 <div className="intel-tabs-container">
                     <div className="intel-tabs">
                         {['Pending', 'Confirmed'].map(tab => (
@@ -176,83 +259,15 @@ const Bookings = () => {
                             </div>
                         ) : filteredBookings.length > 0 ? (
                             filteredBookings.map((booking, index) => (
-                                <motion.div
+                                <BookingCard 
                                     key={booking.id}
-                                    className="booking-ticket"
-                                    initial={{ opacity: 0, y: 20 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    exit={{ opacity: 0, scale: 0.95 }}
-                                    transition={{ delay: index * 0.1 }}
-                                >
-                                    <div className="ticket-main">
-                                        <div className="ticket-img">
-                                            <img src={booking.image || 'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&q=80&w=600'} alt={booking.propertyName} />
-                                            <div className={`status-badge ${booking.status?.toLowerCase() || 'pending'}`}>
-                                                {booking.status || 'Pending'}
-                                            </div>
-                                        </div>
-                                        <div className="ticket-info">
-                                            <div className="info-header">
-                                                <h3>{booking.propertyName}</h3>
-                                                <div className="loc-row">
-                                                    <MapPin size={14} /> {booking.location}
-                                                </div>
-                                            </div>
-                                            <div className="info-chips">
-                                                <span className="chip"><Users size={12} /> {booking.stayType}</span>
-                                                <span className="chip"><Briefcase size={12} /> {booking.occupation}</span>
-                                            </div>
-                                            <div className="dates-row">
-                                                <Calendar size={14} />
-                                                <span>Move-in: {new Date(booking.moveInDate || booking.createdAt).toLocaleDateString()}</span>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div className="ticket-perforation">
-                                        <div className="circle-top"></div>
-                                        <div className="line"></div>
-                                        <div className="circle-bottom"></div>
-                                    </div>
-
-                                    <div className="ticket-actions-side">
-                                        <div className="price-block">
-                                            <span className="p-label">{activeTab === 'Pending' ? 'Pay Advance' : `${booking.rentType || 'Monthly'} Rent`}</span>
-                                            <span className="p-val">{activeTab === 'Pending' ? (booking.advance && booking.advance !== '0' ? booking.advance : '₹1,000') : (booking.rent || booking.price)}</span>
-                                        </div>
-
-                                        <div className="action-buttons">
-                                            {activeTab === 'Pending' ? (
-                                                <>
-                                                    {booking.status === 'Rejected' || booking.status === 'Cancelled' ? (
-                                                        <div className={`status-pill ${booking.status.toLowerCase()}`}>
-                                                            {booking.status === 'Rejected' ? 'Owner Rejected' : 'Request Cancelled'}
-                                                        </div>
-                                                    ) : (
-                                                        <>
-                                                            {booking.status !== 'Advance Paid' ? (
-                                                                <button className="care-btn primary" onClick={() => handlePayment(booking)}>
-                                                                    Pay & Confirm Booking <ArrowRight size={16} />
-                                                                </button>
-                                                            ) : (
-                                                                <div className="waiting-pill">
-                                                                    <Clock size={14} /> Approval Pending
-                                                                </div>
-                                                            )}
-                                                            <button className="care-btn ghost" onClick={() => handleCancel(booking.id)}>
-                                                                Cancel Request
-                                                            </button>
-                                                        </>
-                                                    )}
-                                                </>
-                                            ) : (
-                                                <button className="care-btn secondary" onClick={() => handleViewReceipt(booking)}>
-                                                    <Receipt size={16} /> Receipt
-                                                </button>
-                                            )}
-                                        </div>
-                                    </div>
-                                </motion.div>
+                                    booking={booking}
+                                    index={index}
+                                    activeTab={activeTab}
+                                    handlePayment={handlePayment}
+                                    handleCancel={handleCancel}
+                                    handleViewReceipt={handleViewReceipt}
+                                />
                             ))
                         ) : (
                             <motion.div
@@ -322,6 +337,10 @@ const Bookings = () => {
                                     <div className="detail-row">
                                         <span>Beneficiary</span>
                                         <span>StayZen Corp.</span>
+                                    </div>
+                                    <div className="detail-row">
+                                        <span>Payment Method</span>
+                                        <span>Online</span>
                                     </div>
                                 </div>
 

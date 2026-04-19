@@ -230,9 +230,16 @@
 
 .empty-state {
     grid-column: 1 / -1;
-    padding: 120px 0;
+    padding: 80px 40px;
     text-align: center;
     color: var(--text-muted);
+    background: rgba(248, 250, 252, 0.5);
+    border: 2px dashed #e2e8f0;
+    border-radius: 32px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin: 20px 0;
 }
 
 .empty-state h3 {

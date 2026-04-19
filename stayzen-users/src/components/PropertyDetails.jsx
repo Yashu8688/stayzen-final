@@ -10,7 +10,7 @@ import {
     Car, Droplets, ArrowUpDown
 } from 'lucide-react';
 import { RecaptchaVerifier, signInWithPhoneNumber } from "firebase/auth";
-import { getPropertyById, createBooking, notifyAdmin, toggleFavorite, subscribeToUserFavorites, findOrCreateChat, subscribeToMessages, sendMessage, getBankDetails } from '../services/dataService';
+import { getPropertyById, createBooking, notifyAdmin, toggleFavorite, subscribeToUserFavorites, findOrCreateChat, subscribeToMessages, sendMessage, getBankDetails, subscribeToUserBookings } from '../services/dataService';
 import { auth, db } from '../firebase';
 import './PropertyDetails.css';
 import { Send } from 'lucide-react';
@@ -41,6 +41,7 @@ const PropertyDetails = () => {
 
     // States for error handling
     const [otpError, setOtpError] = useState('');
+    const [hasBooked, setHasBooked] = useState(false);
 
     useEffect(() => {
         window.scrollTo(0, 0);
@@ -76,6 +77,21 @@ const PropertyDetails = () => {
             return () => unsub();
         }
     }, [id, navigate]);
+
+    // Check if user has already booked this property
+    useEffect(() => {
+        if (auth.currentUser && property) {
+            const realId = id.includes('--') ? id.split('--').pop() : id;
+            const unsub = subscribeToUserBookings(auth.currentUser.uid, (bookings) => {
+                const alreadyBooked = bookings.some(b => 
+                    (b.propertyId === realId || b.propertyId === property.id || b.propertyId === property.originalId) && 
+                    (b.status !== 'Cancelled' && b.status !== 'Rejected')
+                );
+                setHasBooked(alreadyBooked);
+            });
+            return () => unsub();
+        }
+    }, [id, property]);
 
     useEffect(() => {
         if (step === 2) {
@@ -187,21 +203,21 @@ const PropertyDetails = () => {
 
         try {
             // ── STEP 1: Create order on backend (with Route transfers) ────────
-            const apiBase = import.meta.env.VITE_API_BASE_URL || "https://asia-south1-stayzen-dcc00.cloudfunctions.net";
-            const CLOUD_FUNCTION_URL = `${apiBase}/createRazorpayOrder`;
+            const CREATE_ORDER_URL = import.meta.env.VITE_API_BASE_URL || "https://asia-south1-stayzen-dcc00.cloudfunctions.net/createRazorpayOrder";
+            const VERIFY_URL = import.meta.env.VITE_VERIFY_PAYMENT_URL || CREATE_ORDER_URL.replace('createRazorpayOrder', 'verifyRazorpayPayment');
 
             let orderId = null;
             let commissionPercent = property.commissionPercentage || 10;
             let transfersConfigured = false;
 
             try {
-                const orderRes = await fetch(CLOUD_FUNCTION_URL, {
+                const orderRes = await fetch(CREATE_ORDER_URL, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
                         amount: advanceAmount,
                         propertyId: property.originalId || property.id || null,
-                        ownerId: property.ownerId || null,
+                        ownerId: property.ownerId || property.userId || property.managerId || null,
                         currency: "INR",
                         receipt: `bk_${auth.currentUser.uid.slice(-8)}`
                     })
@@ -215,10 +231,16 @@ const PropertyDetails = () => {
                     console.log(`✅ Order created: ${orderId} | Vendor split: ${orderData.vendorSharePercent}% | Transfers: ${transfersConfigured}`);
                 } else {
                     const errData = await orderRes.json();
-                    console.warn("Order creation failed:", errData.error, "- Proceeding without split.");
+                    console.error("Order creation failed:", errData.error);
+                    alert(`Payment initialization failed: ${errData.details ? JSON.stringify(errData.details) : errData.error}. Please contact support.`);
+                    setIsSubmitting(false);
+                    return; 
                 }
             } catch (orderErr) {
-                console.warn("Could not reach order service:", orderErr.message, "- Proceeding without split.");
+                console.error("Could not reach order service:", orderErr.message);
+                alert("Payment server is currently unreachable. Please check your internet connection and try again.");
+                setIsSubmitting(false);
+                return;
             }
 
             // ── STEP 2: Open Razorpay with orderId ────────────────────────────
@@ -231,7 +253,6 @@ const PropertyDetails = () => {
                 description: `Advance Payment - ${title}`,
                 handler: async function (response) {
                     try {
-                        const VERIFY_URL = `${apiBase}/verifyRazorpayPayment`;
                         const verifyRes = await fetch(VERIFY_URL, {
                             method: "POST",
                             headers: { "Content-Type": "application/json" },
@@ -248,7 +269,7 @@ const PropertyDetails = () => {
                                     userPhone: bookingData.phone,
                                     propertyId: property.originalId || property.id,
                                     propertyName: title,
-                                    ownerId: property.ownerId || null,
+                                    ownerId: property.ownerId || property.userId || property.managerId || null,
                                     rent: displayRent,
                                     rentType: selectedUnit?.data?.rentType || property.rentType || 'Monthly',
                                     advance: advanceAmount,
@@ -535,7 +556,7 @@ const PropertyDetails = () => {
                             <div className="pd-section">
                                 <h3>Infrastructure & Amenities</h3>
                                 <div className="amenities-grid">
-                                    {property.wifiAvailable === 'Yes' && (
+                                    {property.propertyType !== 'Apartment' && property.wifiAvailable === 'Yes' && (
                                         <div className="amenity-item">
                                             <Wifi size={20} />
                                             <span>WiFi Available</span>
@@ -571,19 +592,19 @@ const PropertyDetails = () => {
                                             <span>CCTV Security</span>
                                         </div>
                                     )}
-                                    {property.individualCooking === 'Yes' && (
+                                    {property.propertyType !== 'Apartment' && property.individualCooking === 'Yes' && (
                                         <div className="amenity-item">
                                             <Coffee size={20} />
                                             <span>Cooking Allowed</span>
                                         </div>
                                     )}
-                                    {property.isProvidingAC === 'Yes' && (
+                                    {property.propertyType !== 'Apartment' && property.isProvidingAC === 'Yes' && (
                                         <div className="amenity-item">
                                             <Wind size={20} />
                                             <span>AC Room</span>
                                         </div>
                                     )}
-                                    {property.wifiAvailable === 'Yes' && (
+                                    {property.propertyType !== 'Apartment' && property.wifiAvailable === 'Yes' && (
                                         <div className="amenity-item">
                                             <Wifi size={20} />
                                             <span>High Speed WiFi</span>
@@ -646,39 +667,44 @@ const PropertyDetails = () => {
                                             onClick={() => handleStartChat(property.userId || property.ownerId, property.userName || property.ownerName)}
                                         >
                                             Connect & Chat
-                                            <MessageSquare size={20} style={{ marginLeft: '10px' }} />
+                                            <MessageSquare size={20} />
                                         </button>
-                                        <p style={{ fontSize: '12px', color: '#94a3b8', textAlign: 'center', marginTop: '15px' }}>
+                                        <p style={{ fontSize: '12px', color: '#94a3b8', textAlign: 'center', marginTop: '15px', fontWeight: '600' }}>
                                             Communication is secured and only allowed once they accept your request.
                                         </p>
                                     </div>
                                 ) : (
                                     <>
                                         {step === 1 && (
-                                            <div className="mobile-price-col">
-                                                <span className="m-price">{displayRent}</span>
-                                                <span className="m-per">PER {period === '/day' ? 'DAY' : (period === '/wk' ? 'WEEK' : 'MONTH')}</span>
+                                            <div className="mobile-price-row-virtual">
+                                                <div className="mobile-price-col">
+                                                    <span className="m-price">{displayRent}</span>
+                                                    <span className="m-per">PER {period === '/day' ? 'DAY' : (period === '/wk' ? 'WEEK' : 'MONTH')}</span>
+                                                </div>
                                             </div>
                                         )}
                                         {step === 1 && (
                                             <div className="step-initial">
-                                                <p className="form-tip">Zero Brokerage • Quality Assured • Easy Move-in</p>
+                                                <div className="form-tip">
+                                                    <ShieldCheck size={14} /> Zero Brokerage • <Star size={14} /> Quality Assured
+                                                </div>
                                                 <div className="avail-info">
-                                                    <Info size={16} />
+                                                    <Sparkles size={18} />
                                                     <span>Reserve your stay at {selectedUnit?.data?.bhkType || selectedUnit?.data?.type || 'this property'}.</span>
                                                 </div>
                                                 <button
-                                                    className={`reserve-btn ${!(property.emptyUnits > 0) ? 'disabled' : ''}`}
-                                                    onClick={property.emptyUnits > 0 ? () => {
+                                                    className={`reserve-btn ${!(property.emptyUnits > 0) || hasBooked ? 'disabled' : ''}`}
+                                                    onClick={property.emptyUnits > 0 && !hasBooked ? () => {
                                                         if (!auth.currentUser) {
                                                             navigate('/auth');
                                                         } else {
                                                             setStep(2);
                                                         }
                                                     } : null}
+                                                    disabled={hasBooked}
                                                 >
-                                                    {property.emptyUnits > 0 ? 'Book Now' : 'Join Waitlist'}
-                                                    <ArrowRight size={20} />
+                                                    {hasBooked ? 'Already Booked' : (property.emptyUnits > 0 ? 'Book Now' : 'Join Waitlist')}
+                                                    {hasBooked ? <CheckCircle2 size={20} /> : <ArrowRight size={20} />}
                                                 </button>
                                             </div>
                                         )}
@@ -730,8 +756,8 @@ const PropertyDetails = () => {
 
 
 
-                                        <button className="confirm-btn" onClick={handleBooking} disabled={isSubmitting}>
-                                            {isSubmitting ? 'Opening Payment Gateway...' : `Pay ₹${Number(String(selectedUnit?.data?.advancePayment || property.advancePayment || '0').replace(/[^0-9.]/g, '')) || 0} & Book Now`}
+                                        <button className="confirm-btn" onClick={handleBooking} disabled={isSubmitting || hasBooked}>
+                                            {isSubmitting ? 'Opening Payment Gateway...' : hasBooked ? 'Already Booked' : `Pay ₹${Number(String(selectedUnit?.data?.advancePayment || property.advancePayment || '0').replace(/[^0-9.]/g, '')) || 0} & Book Now`}
                                         </button>
                                         <button className="back-link" onClick={() => setStep(1)}>Changed my mind?</button>
                                     </div>

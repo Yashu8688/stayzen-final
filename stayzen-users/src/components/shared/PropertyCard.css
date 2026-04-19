@@ -143,6 +143,66 @@
     color: var(--secondary);
 }
 
+.vacancy-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 6px 0 12px 0;
+    color: #64748b;
+}
+
+.vacancy-strip .loc-left {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.vacancy-strip svg {
+    flex-shrink: 0;
+    opacity: 0.8;
+}
+
+.addr-txt {
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 140px;
+}
+
+.vacancy-strip .dot {
+    color: #cbd5e1;
+    font-size: 16px;
+    line-height: 1;
+}
+
+.vacancy-tag {
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+}
+
+.vacancy-tag.available {
+    background: #ecfdf5;
+    color: #047857;
+}
+
+.vacancy-tag.low {
+    background: #fffbeb;
+    color: #b45309;
+}
+
+.vacancy-tag.full {
+    background: #fef2f2;
+    color: #b91c1c;
+}
+
 .prop-info-stack {
     margin-bottom: 20px;
 }

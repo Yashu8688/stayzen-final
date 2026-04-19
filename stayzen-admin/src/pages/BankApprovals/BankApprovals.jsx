@@ -9,12 +9,10 @@ const BankApprovals = () => {
     const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
     const [actionLoading, setActionLoading] = useState(null);
+    const [activeTab, setActiveTab] = useState('Pending');
 
     useEffect(() => {
-        const q = query(
-            collection(db, 'bank'),
-            where('onboardingStatus', '==', 'Pending')
-        );
+        const q = collection(db, 'bank');
 
         const unsubscribe = onSnapshot(q, (snapshot) => {
             const data = snapshot.docs.map(doc => ({
@@ -107,10 +105,18 @@ const BankApprovals = () => {
         }
     };
 
-    const filteredApprovals = approvals.filter(item => 
-        item.accountHolderName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.bankName?.toLowerCase().includes(searchQuery.toLowerCase())
-    );
+    const filteredApprovals = approvals.filter(item => {
+        const matchesSearch = (
+            item.accountHolderName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            item.bankName?.toLowerCase().includes(searchQuery.toLowerCase())
+        );
+        
+        const status = item.onboardingStatus || 'Pending';
+        if (activeTab === 'Pending') return status === 'Pending' && matchesSearch;
+        if (activeTab === 'Approved') return status === 'Linked' && matchesSearch;
+        if (activeTab === 'Rejected') return status === 'Rejected' && matchesSearch;
+        return matchesSearch;
+    });
 
     return (
         <div className="bank-approvals-page">
@@ -123,7 +129,7 @@ const BankApprovals = () => {
                     <div className="stat-card pending">
                         <Clock size={20} />
                         <div className="stat-info">
-                            <span className="stat-value">{approvals.length}</span>
+                            <span className="stat-value">{approvals.filter(a => a.onboardingStatus === 'Pending').length}</span>
                             <span className="stat-label">Pending Reviews</span>
                         </div>
                     </div>
@@ -131,6 +137,27 @@ const BankApprovals = () => {
             </div>
 
             <div className="table-controls">
+                <div className="tabs-container">
+                    <button 
+                        className={`tab-btn ${activeTab === 'Pending' ? 'active' : ''}`} 
+                        onClick={() => setActiveTab('Pending')}
+                    >
+                        Pending ({approvals.filter(a => (a.onboardingStatus || 'Pending') === 'Pending').length})
+                    </button>
+                    <button 
+                        className={`tab-btn ${activeTab === 'Approved' ? 'active' : ''}`} 
+                        onClick={() => setActiveTab('Approved')}
+                    >
+                        Approved ({approvals.filter(a => a.onboardingStatus === 'Linked').length})
+                    </button>
+                    <button 
+                        className={`tab-btn ${activeTab === 'Rejected' ? 'active' : ''}`} 
+                        onClick={() => setActiveTab('Rejected')}
+                    >
+                        Rejected ({approvals.filter(a => a.onboardingStatus === 'Rejected').length})
+                    </button>
+                </div>
+
                 <div className="search-box">
                     <Search size={18} />
                     <input 
@@ -153,7 +180,7 @@ const BankApprovals = () => {
                                 <th>Bank Details</th>
                                 <th>Account Number</th>
                                 <th>IFSC Code</th>
-                                <th>Created At</th>
+                                <th>Status</th>
                                 <th>Actions</th>
                             </tr>
                         </thead>
@@ -177,21 +204,25 @@ const BankApprovals = () => {
                                     </td>
                                     <td><code>{item.accountNumber}</code></td>
                                     <td><code>{item.ifscCode}</code></td>
-                                    <td>{item.updatedAt ? new Date(item.updatedAt).toLocaleDateString() : '4/10/2026'}</td>
+                                    <td>
+                                        <span className={`status-pill ${item.onboardingStatus?.toLowerCase() || 'pending'}`}>
+                                            {item.onboardingStatus || 'Pending'}
+                                        </span>
+                                    </td>
                                     <td>
                                         <div className="action-btns">
                                             <button 
                                                 className="btn-approve" 
                                                 onClick={() => handleApprove(item)}
-                                                disabled={actionLoading === item.id}
-                                                title="Try automatic link via Razorpay"
+                                                disabled={actionLoading === item.id || item.onboardingStatus === 'Linked'}
+                                                title={item.onboardingStatus === 'Linked' ? 'Already Linked' : 'Try automatic link via Razorpay'}
                                             >
-                                                {actionLoading === item.id ? 'Linking...' : 'Auto Link'}
+                                                {actionLoading === item.id ? 'Linking...' : (item.onboardingStatus === 'Linked' ? 'Linked' : 'Auto Link')}
                                             </button>
                                             <button 
                                                 className="btn-link-manual" 
                                                 onClick={() => handleManualLink(item)}
-                                                disabled={actionLoading === item.id}
+                                                disabled={actionLoading === item.id || item.onboardingStatus === 'Linked'}
                                                 title="Enter Razorpay ID manually"
                                             >
                                                 Manual Link
@@ -199,7 +230,7 @@ const BankApprovals = () => {
                                             <button 
                                                 className="btn-reject" 
                                                 onClick={() => handleReject(item)}
-                                                disabled={actionLoading === item.id}
+                                                disabled={actionLoading === item.id || item.onboardingStatus === 'Linked'}
                                             >
                                                 Reject
                                             </button>

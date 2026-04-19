@@ -19,9 +19,10 @@
     flex: 1;
     display: flex;
     flex-direction: column;
-    overflow-y: auto;
+    overflow: hidden;
     overflow-x: hidden;
     padding: 32px 40px;
+    position: relative;
 }
 
 .ly-placeholder-card {

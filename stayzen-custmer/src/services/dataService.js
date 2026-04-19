@@ -138,11 +138,19 @@ export const addProperty = async (propertyData) => {
             });
         }
 
+        // 🔔 Save Bank Details if present
+        if (propertyData.bankDetails && propertyData.ownerId) {
+            await saveBankDetails(propertyData.ownerId, {
+                ...propertyData.bankDetails,
+                onboardingStatus: 'Pending'
+            });
+        }
+
         // 🔔 Notify Admin
         await addDoc(collection(db, NOTIFICATIONS_COLLECTION), {
             type: 'NEW_PROPERTY',
             title: 'New Property Registration',
-            message: `${propertyData.manager} registered a new ${propertyData.type}: ${propertyData.name}`,
+            message: `${propertyData.manager} registered a new ${propertyData.type}: ${propertyData.name}. ${propertyData.bankDetails ? 'Bank details also submitted for verification.' : ''}`,
             targetId: 'admin',
             propertyId: docRef.id,
             status: 'unread',
@@ -350,7 +358,41 @@ export const processRenterPayment = async (renter, newPaidTotal, newRentAmount, 
 
 export const deleteRenter = async (renterId) => {
     try {
-        await deleteDoc(doc(db, RENTERS_COLLECTION, renterId));
+        // 1. Fetch renter doc to get userId and property info
+        const renterRef = doc(db, RENTERS_COLLECTION, renterId);
+        const renterSnap = await getDoc(renterRef);
+        
+        if (renterSnap.exists()) {
+            const renterData = renterSnap.data();
+            const { userId, property } = renterData;
+
+            // 2. If this renter is linked to a user account, find and remove their bookings
+            if (userId && (property || renterData.propertyId)) {
+                console.log(`🧹 Cleaning up bookings for user ${userId} at ${property}`);
+                
+                // Query for active bookings for this user/property
+                const bookingsQuery = query(
+                    collection(db, "bookings"),
+                    where("userId", "==", userId)
+                );
+                
+                const bookingsSnap = await getDocs(bookingsQuery);
+                
+                // Filter and delete matching bookings
+                for (const bookingDoc of bookingsSnap.docs) {
+                    const bData = bookingDoc.data();
+                    // Match by property name or ID (fallback)
+                    if (bData.propertyName === property || bData.propertyId === renterData.propertyId || bData.propertyId === property) {
+                        console.log(`❌ Deleting booking doc: ${bookingDoc.id}`);
+                        await deleteDoc(bookingDoc.ref);
+                    }
+                }
+            }
+        }
+
+        // 3. Delete the renter document
+        await deleteDoc(renterRef);
+        return true;
     } catch (error) {
         console.error("Error deleting renter: ", error);
         throw error;
@@ -394,8 +436,7 @@ export const subscribeToPosts = (ownerId, callback) => {
     const q = query(
         collection(db, PROPERTIES_COLLECTION),
         where("ownerId", "==", ownerId),
-        where("isLive", "==", true),
-        orderBy("updatedAt", "desc")
+        where("isLive", "==", true)
     );
     return onSnapshot(q,
         (querySnapshot) => {
@@ -403,6 +444,8 @@ export const subscribeToPosts = (ownerId, callback) => {
             querySnapshot.forEach((doc) => {
                 posts.push({ id: doc.id, ...doc.data() });
             });
+            // Local sort to avoid composite index requirement
+            posts.sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
             callback(posts);
         },
         (error) => {
@@ -426,9 +469,13 @@ export const unpublishPost = async (propertyId) => {
 };
 
 export const deletePost = async (postId) => {
-    // In the new system, deleting a post just means unpublishing it
-    // unless the user explicitly wants to delete the whole property
-    return await unpublishPost(postId);
+    try {
+        await deleteDoc(doc(db, PROPERTIES_COLLECTION, postId));
+        return true;
+    } catch (error) {
+        console.error("Error deleting post document:", error);
+        throw error;
+    }
 };
 
 export const updatePost = async (postId, postData) => {
@@ -874,6 +921,7 @@ export const saveBankDetails = async (userId, bankData) => {
         await setDoc(bankRef, {
             userId,
             ...bankData,
+            onboardingStatus: bankData.onboardingStatus || 'Pending',
             updatedAt: new Date().toISOString()
         }, { merge: true });
         return true;
@@ -895,6 +943,21 @@ export const getBankDetails = async (userId) => {
         console.error("Error fetching bank details:", error);
         return null;
     }
+};
+
+export const subscribeToBankStatus = (userId, callback) => {
+    if (!userId) {
+        callback('Not Submitted');
+        return () => {};
+    }
+    const bankRef = doc(db, BANK_COLLECTION, userId);
+    return onSnapshot(bankRef, (docSnap) => {
+        if (docSnap.exists()) {
+            callback(docSnap.data().onboardingStatus || 'Pending');
+        } else {
+            callback('Not Submitted');
+        }
+    });
 };
 
 export const findUserByPhone = async (phoneNumber) => {

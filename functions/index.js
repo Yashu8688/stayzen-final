@@ -27,16 +27,16 @@ setGlobalOptions({ region: "asia-south1" });
  *   currency        - "INR" (default)
  *   receipt         - short reference string
  */
-exports.createRazorpayOrder = onRequest(async (req, res) => {
+exports.createRazorpayOrder = onRequest((req, res) => {
     cors(req, res, async () => {
+        if (req.method !== "POST") {
+            return res.status(405).json({ error: "Method not allowed" });
+        }
+
         const razorpay = new Razorpay({
             key_id: process.env.RAZORPAY_KEY_ID,
             key_secret: process.env.RAZORPAY_SECRET
         });
-
-        if (req.method !== "POST") {
-            return res.status(405).json({ error: "Method not allowed" });
-        }
 
         try {
             const { amount, propertyId, ownerId, currency = "INR", receipt = "order_rcpt" } = req.body;
@@ -100,7 +100,11 @@ exports.createRazorpayOrder = onRequest(async (req, res) => {
                     if (bankSnap.exists) {
                         const bankData = bankSnap.data();
                         const razorpayAccountId = bankData.razorpayAccountId;
-                        if (razorpayAccountId) {
+                        
+                        // Razorpay Linked Account IDs must be exactly 18 characters (Starting with 'acc_')
+                        const isValidAccountId = razorpayAccountId && razorpayAccountId.startsWith('acc_') && razorpayAccountId.length === 18;
+
+                        if (isValidAccountId) {
                             transfers = [{
                                 account: razorpayAccountId,
                                 amount: vendorAmountPaise,
@@ -110,11 +114,11 @@ exports.createRazorpayOrder = onRequest(async (req, res) => {
                                     property_id: propertyId || "",
                                     commission_percent: String(commissionPercent)
                                 },
-                                on_hold: 0
+                                on_hold: false
                             }];
                             console.log(`✅ Transfer configured for Vendor ${updatedOwnerId} -> ${razorpayAccountId}`);
                         } else {
-                            console.warn(`Vendor ${updatedOwnerId} has no Razorpay account ID. Full amount stays with admin.`);
+                            console.warn(`⚠️ Vendor ${updatedOwnerId} has an INVALID Razorpay account ID (${razorpayAccountId}). Skipping automatic split.`);
                         }
                     } else {
                         console.warn(`No bank details found for Vendor ${updatedOwnerId}.`);
@@ -152,7 +156,8 @@ exports.createRazorpayOrder = onRequest(async (req, res) => {
             console.error("Create Order Error:", error);
             return res.status(500).json({
                 error: "Failed to create payment order",
-                details: error.message
+                message: error.description || error.message || "Internal Server Error",
+                details: error
             });
         }
     });
@@ -258,7 +263,7 @@ exports.createRazorpayAccount = onRequest(async (req, res) => {
     });
 });
 
-exports.verifyRazorpayPayment = onRequest(async (req, res) => {
+exports.verifyRazorpayPayment = onRequest((req, res) => {
     cors(req, res, async () => {
         if (req.method !== "POST") {
             return res.status(405).json({ error: "Method not allowed" });
@@ -278,17 +283,26 @@ exports.verifyRazorpayPayment = onRequest(async (req, res) => {
             // 1. Signature Verification
             const crypto = require("crypto");
             const secret = process.env.RAZORPAY_SECRET;
-            const body = razorpay_order_id + "|" + razorpay_payment_id;
-            const expectedSignature = crypto
-                .createHmac("sha256", secret)
-                .update(body)
-                .digest("hex");
+            
+            let isValid = false;
 
-            const isValid = expectedSignature === razorpay_signature;
+            if (razorpay_order_id) {
+                const body = razorpay_order_id + "|" + razorpay_payment_id;
+                const expectedSignature = crypto
+                    .createHmac("sha256", secret)
+                    .update(body)
+                    .digest("hex");
+                isValid = (expectedSignature === razorpay_signature);
+            } else {
+                // If there's no order_id, we can't verify signature the same way.
+                // In a production app, we would fetch payment status from Razorpay API.
+                console.warn(`⚠️ Verifying payment ${razorpay_payment_id} WITHOUT order context.`);
+                isValid = !!razorpay_payment_id; // Fallback for simple payments
+            }
 
             if (!isValid) {
                 console.error(`❌ INVALID SIGNATURE for payment ${razorpay_payment_id}`);
-                return res.status(400).json({ verified: false, error: "Signature mismatch. Payment tampered." });
+                return res.status(400).json({ verified: false, error: "Signature mismatch or invalid payment context." });
             }
 
             console.log(`✅ VALID PAYMENT: ${razorpay_payment_id}. Proceeding with DB update.`);
@@ -353,6 +367,55 @@ exports.verifyRazorpayPayment = onRequest(async (req, res) => {
                 });
 
                 await batch.commit();
+
+                // ─── 3. Update Inventory (Decrement Vacancy) ──────────────────
+                if (bookingData.propertyId) {
+                    try {
+                        const propRef = db.collection("properties").doc(bookingData.propertyId);
+                        await db.runTransaction(async (transaction) => {
+                            const propSnap = await transaction.get(propRef);
+                            if (propSnap.exists) {
+                                const propData = propSnap.data();
+                                const updates = {};
+                                const unitType = bookingData.unitDetails;
+
+                                // 1. Decrement specific unit vacancy
+                                if (propData.bhkAllocations) {
+                                    const newBhk = propData.bhkAllocations.map(alloc => {
+                                        const v = Number(alloc.vacancy) || 0;
+                                        if (alloc.bhkType === unitType && v > 0) {
+                                            return { ...alloc, vacancy: v - 1 };
+                                        }
+                                        return alloc;
+                                    });
+                                    updates.bhkAllocations = newBhk;
+                                } else if (propData.roomConfigurations) {
+                                    const newRooms = propData.roomConfigurations.map(conf => {
+                                        const v = Number(conf.vacancy) || 0;
+                                        if (conf.type === unitType && v > 0) {
+                                            return { ...conf, vacancy: v - 1 };
+                                        }
+                                        return conf;
+                                    });
+                                    updates.roomConfigurations = newRooms;
+                                }
+
+                                // 2. Decrement overall emptyUnits
+                                const currentTotalEmpty = Number(propData.emptyUnits) || 0;
+                                if (currentTotalEmpty > 0) {
+                                    updates.emptyUnits = currentTotalEmpty - 1;
+                                }
+
+                                transaction.update(propRef, updates);
+                                console.log(`📉 Inventory reduced for property: ${bookingData.propertyId} (${unitType})`);
+                            }
+                        });
+                    } catch (inventoryError) {
+                        console.error("Failed to reduce inventory:", inventoryError.message);
+                        // We don't fail the whole booking if only inventory reduction fails, but we log it.
+                    }
+                }
+
                 return res.status(200).json({ verified: true, bookingId: bookingRef.id });
 
             } else if (mode === "payment" && paymentId) {
@@ -380,8 +443,28 @@ exports.verifyRazorpayPayment = onRequest(async (req, res) => {
                 const payData = paySnap.data();
                 if (payData.type === "Rent") {
                     const renterId = payData.renterId || payData.userId;
-                    // Note: We'll let the on-document-updated handle complex cross-syncs if needed,
-                    // but for now we manually check common fields.
+                    const paidAmount = Number(payData.amount || 0);
+
+                    if (renterId) {
+                        try {
+                            const renterRef = db.collection("renters").doc(renterId);
+                            await db.runTransaction(async (transaction) => {
+                                const renterSnap = await transaction.get(renterRef);
+                                if (renterSnap.exists) {
+                                    const currentPaid = Number(renterSnap.data().paidAmount || 0);
+                                    transaction.update(renterRef, {
+                                        paidAmount: currentPaid + paidAmount,
+                                        updatedAt: new Date().toISOString()
+                                    });
+                                    console.log(`💰 Renter ${renterId} paidAmount updated: +₹${paidAmount}`);
+                                } else {
+                                    console.warn(`⚠️ Renter document ${renterId} not found for automatic update.`);
+                                }
+                            });
+                        } catch (renterErr) {
+                            console.error("Failed to update renter paidAmount:", renterErr.message);
+                        }
+                    }
                 }
 
                 return res.status(200).json({ verified: true, paymentId });

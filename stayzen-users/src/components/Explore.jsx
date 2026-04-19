@@ -502,7 +502,9 @@ const Explore = () => {
                 <div className="ex-section-header">
                     <div className="header-text">
                         <h2>Recommended for you</h2>
-                        <p>{filteredProperties.length} Properties found</p>
+                        {filteredProperties.length > 0 && (
+                            <p>{filteredProperties.length} Properties found</p>
+                        )}
                     </div>
                 </div>
                 <div className="manifest-grid">

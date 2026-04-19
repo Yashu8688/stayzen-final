@@ -15,6 +15,7 @@ import Users from './pages/Users/Users';
 import Blogs from './pages/Blogs/Blogs';
 import RoommateMatching from './pages/RoommateMatching/RoommateMatching';
 import SiteSettings from './pages/SiteSettings/SiteSettings';
+import BankApprovals from './pages/BankApprovals/BankApprovals';
 import './App.css';
 
 function App() {
@@ -57,6 +58,7 @@ function App() {
         <Route path="/roommate-matching" element={<RoommateMatching />} />
         <Route path="/blogs" element={<Blogs />} />
         <Route path="/site-settings" element={<SiteSettings />} />
+        <Route path="/bank-approvals" element={<BankApprovals />} />
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Route>
     </Routes>

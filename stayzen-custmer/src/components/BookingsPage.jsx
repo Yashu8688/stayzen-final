@@ -8,6 +8,7 @@ export default function BookingsPage({ setActiveTab, userId }) {
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
     const [filterStatus, setFilterStatus] = useState('All');
+    const [filterDate, setFilterDate] = useState('');
     const [selectedBooking, setSelectedBooking] = useState(null);
 
     const [showApprovalModal, setShowApprovalModal] = useState(false);
@@ -127,7 +128,20 @@ export default function BookingsPage({ setActiveTab, userId }) {
             (filterStatus === 'Payment Pending' && ['Upcoming', 'Pending', 'Advance Paid'].includes(booking.status)) ||
             (filterStatus === 'Booked' && ['Booked', 'Confirmed', 'Completed'].includes(booking.status)) ||
             (booking.status === filterStatus);
-        return matchesSearch && matchesStatus;
+
+        // Date Filtering Logic
+        let matchesDate = true;
+        if (filterDate) {
+            const bookingDateStr = booking.createdAt || booking.date || '';
+            if (bookingDateStr) {
+                const bDate = new Date(bookingDateStr).toISOString().split('T')[0];
+                matchesDate = bDate === filterDate;
+            } else {
+                matchesDate = false;
+            }
+        }
+
+        return matchesSearch && matchesStatus && matchesDate;
     });
 
     return (
@@ -150,6 +164,20 @@ export default function BookingsPage({ setActiveTab, userId }) {
                         onChange={(e) => setSearchTerm(e.target.value)}
                     />
                 </div>
+                <div className="bk-date-filter-wrapper">
+                    <label className="bk-date-label">Filter by Booking Date:</label>
+                    <div className="bk-date-input-group">
+                        <input
+                            type="date"
+                            className="bk-date-picker"
+                            value={filterDate}
+                            onChange={(e) => setFilterDate(e.target.value)}
+                        />
+                        {filterDate && (
+                            <button className="bk-clear-date" onClick={() => setFilterDate('')}>Reset</button>
+                        )}
+                    </div>
+                </div>
                 <div className="bk-filters">
                     {['All', 'Payment Pending', 'Booked', 'Cancelled', 'Rejected'].map(status => (
                         <button
@@ -164,73 +192,75 @@ export default function BookingsPage({ setActiveTab, userId }) {
             </div>
 
             <div className="bk-table-container">
-                <table className="bk-table">
-                    <thead>
-                        <tr>
-                            <th>Guest Profile</th>
-                            <th>Property</th>
-                            <th>Move-in Date</th>
-                            <th>Details</th>
-                            <th>Advance</th>
-                            <th>Status</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {loading ? (
-                            <tr><td colSpan="7" style={{ textAlign: 'center', padding: '100px', color: '#64748b' }}>Loading manifest records...</td></tr>
-                        ) : filteredBookings.length > 0 ? (
-                            filteredBookings.map((booking) => (
-                                <tr key={booking.id}>
-                                    <td data-label="Guest">
-                                        <div className="bk-user-profile">
-                                            <div className="bk-avatar">{(booking.userName || 'G').charAt(0).toUpperCase()}</div>
-                                            <div>
-                                                <div className="bk-user-name">{booking.userName || 'Guest User'}</div>
-                                                <div className="bk-user-contact">{booking.userPhone || '-'}</div>
-                                            </div>
-                                        </div>
-                                    </td>
-                                    <td data-label="Property"><div className="bk-prop-name">{booking.propertyName}</div></td>
-                                    <td data-label="Move-in"><div className="bk-move-in">{formatDate(booking.moveInDate)}</div></td>
-                                    <td data-label="Details">
-                                        <div className="bk-details-badge">
-                                            {booking.stayType && <span className="detail-tag">{booking.stayType}</span>}
-                                            {booking.occupation && <span className="detail-tag">{booking.occupation}</span>}
-                                            {!(booking.stayType || booking.occupation) && <span className="detail-tag">General</span>}
-                                        </div>
-                                    </td>
-                                    <td data-label="Advance"><div className="bk-advance-val">₹{Number(booking.advance || 0).toLocaleString()}</div></td>
-                                    <td data-label="Status">
-                                        <span className={`bk-status-pill ${booking.status?.toLowerCase().replace(' ', '-') || 'pending'}`}>
-                                            {booking.status || 'Pending'}
-                                        </span>
-                                    </td>
-                                    <td data-label="Actions">
-                                        <div className="bk-action-btns">
-                                            <button className="bk-icon-btn view" title="View Protocol" onClick={() => setSelectedBooking(booking)}><IoEyeOutline size={18} /></button>
-
-                                            {/* Approve shows if not strictly 'Confirmed' logic, allowing re-approval if needed */}
-                                            {booking.status !== 'Booked' && (
-                                                <button className="bk-icon-btn approve" title="Confirm Residency" onClick={() => { setApprovalTarget(booking); setShowApprovalModal(true); }}>
-                                                    <IoCheckmarkCircleOutline size={18} />
-                                                </button>
-                                            )}
-
-                                            <button className="bk-icon-btn reject" title="Cancel/Reject" onClick={() => handleUpdateStatus(booking.id, 'Rejected')}>
-                                                <IoCloseCircleOutline size={18} />
-                                            </button>
-                                        </div>
-                                    </td>
-                                </tr>
-                            ))
-                        ) : (
-                            <tr className="bk-empty-state">
-                                <td colSpan="7">No bookings found for the selected filter.</td>
+                <div className="bk-table-wrapper">
+                    <table className="bk-table">
+                        <thead>
+                            <tr>
+                                <th>Guest Profile</th>
+                                <th>Property</th>
+                                <th>Move-in Date</th>
+                                <th>Details</th>
+                                <th>Advance</th>
+                                <th>Status</th>
+                                <th>Actions</th>
                             </tr>
-                        )}
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody>
+                            {loading ? (
+                                <tr><td colSpan="7" style={{ textAlign: 'center', padding: '100px', color: '#64748b' }}>Loading manifest records...</td></tr>
+                            ) : filteredBookings.length > 0 ? (
+                                filteredBookings.map((booking) => (
+                                    <tr key={booking.id}>
+                                        <td data-label="Guest">
+                                            <div className="bk-user-profile">
+                                                <div className="bk-avatar">{(booking.userName || 'G').charAt(0).toUpperCase()}</div>
+                                                <div>
+                                                    <div className="bk-user-name">{booking.userName || 'Guest User'}</div>
+                                                    <div className="bk-user-contact">{booking.userPhone || '-'}</div>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td data-label="Property"><div className="bk-prop-name">{booking.propertyName}</div></td>
+                                        <td data-label="Move-in"><div className="bk-move-in">{formatDate(booking.moveInDate)}</div></td>
+                                        <td data-label="Details">
+                                            <div className="bk-details-badge">
+                                                {booking.stayType && <span className="detail-tag">{booking.stayType}</span>}
+                                                {booking.occupation && <span className="detail-tag">{booking.occupation}</span>}
+                                                {!(booking.stayType || booking.occupation) && <span className="detail-tag">General</span>}
+                                            </div>
+                                        </td>
+                                        <td data-label="Advance"><div className="bk-advance-val">₹{Number(booking.advance || 0).toLocaleString()}</div></td>
+                                        <td data-label="Status">
+                                            <span className={`bk-status-pill ${booking.status?.toLowerCase().replace(' ', '-') || 'pending'}`}>
+                                                {booking.status || 'Pending'}
+                                            </span>
+                                        </td>
+                                        <td data-label="Actions">
+                                            <div className="bk-action-btns">
+                                                <button className="bk-icon-btn view" title="View Protocol" onClick={() => setSelectedBooking(booking)}><IoEyeOutline size={18} /></button>
+
+                                                {/* Approve shows if not strictly 'Confirmed' logic, allowing re-approval if needed */}
+                                                {booking.status !== 'Booked' && (
+                                                    <button className="bk-icon-btn approve" title="Confirm Residency" onClick={() => { setApprovalTarget(booking); setShowApprovalModal(true); }}>
+                                                        <IoCheckmarkCircleOutline size={18} />
+                                                    </button>
+                                                )}
+
+                                                <button className="bk-icon-btn reject" title="Cancel/Reject" onClick={() => handleUpdateStatus(booking.id, 'Rejected')}>
+                                                    <IoCloseCircleOutline size={18} />
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))
+                            ) : (
+                                <tr className="bk-empty-state">
+                                    <td colSpan="7">No bookings found for the selected filter.</td>
+                                </tr>
+                            )}
+                        </tbody>
+                    </table>
+                </div>
             </div>
 
             {/* Premium Approval Modal */}

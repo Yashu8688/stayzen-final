@@ -310,7 +310,7 @@ const Properties = () => {
                                                 <span className="manager-name">{prop.manager}</span>
                                             </td>
                                             <td>
-                                                <span className="badge-type">{prop.type}</span>
+                                                <span className="badge-type">{prop.type === 'Room' ? 'Hotel' : prop.type}</span>
                                             </td>
                                             <td>
                                                 <div className="rent-units">

@@ -1,9 +1,16 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { MapContainer, TileLayer, Marker, useMapEvents, useMap } from 'react-leaflet';
 import L from 'leaflet';
-import { IoCloseOutline, IoCheckmarkCircleOutline, IoLocationOutline, IoLocateOutline, IoCheckmarkCircle, IoInformationCircleOutline, IoRocketOutline, IoTimeOutline, IoArrowUpOutline } from 'react-icons/io5';
-import { auth } from '../firebase';
+import 'leaflet/dist/leaflet.css';
 import './properties.css';
+import { 
+    Building2, Home, Hotel, MapPin, Navigation, 
+    ArrowRight, ArrowLeft, CheckCircle2, ChevronRight, 
+    X, Info, Rocket, Loader2, Sparkles, AlertCircle, Search, MousePointer2,
+    CreditCard, Building, Hash, ShieldCheck
+} from 'lucide-react';
+
 
 // Fix for Leaflet default icon issues in React
 delete L.Icon.Default.prototype._getIconUrl;
@@ -13,27 +20,44 @@ L.Icon.Default.mergeOptions({
     shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
 });
 
+// Helper component for Map Marker
 function LocationMarker({ position, onPositionChange }) {
     useMapEvents({
         click(e) {
             onPositionChange(e.latlng);
         },
     });
-    return position === null ? null : <Marker position={position} />;
+
+    return (
+        <Marker
+            position={position}
+            draggable={true}
+            eventHandlers={{
+                dragend: (e) => {
+                    onPositionChange(e.target.getLatLng());
+                },
+            }}
+        />
+    );
 }
 
+// Helper to recenter map
 function RecenterMap({ center }) {
     const map = useMap();
     useEffect(() => {
-        if (center) map.setView(center, 13);
+        if (center) {
+            map.flyTo(center, 15, { duration: 1.5 });
+        }
     }, [center, map]);
     return null;
 }
+
 
 const PropertyRegistrationModal = ({ isOpen, onClose, onComplete, userId }) => {
     const [registrationStep, setRegistrationStep] = useState(1);
     const [propertyType, setPropertyType] = useState('Apartment');
     const [errorFields, setErrorFields] = useState([]);
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     const [apartmentDetails, setApartmentDetails] = useState({
         managerName: '',
@@ -41,13 +65,12 @@ const PropertyRegistrationModal = ({ isOpen, onClose, onComplete, userId }) => {
         contactNumber: '',
         email: '',
         totalFlats: '',
-        liftAvailable: 'Yes',
-        parkingAvailable: 'Yes',
         state: '',
         city: '',
         colonyArea: '',
         pincode: '',
-        googleMapsLink: ''
+        googleMapsLink: '',
+        fullAddress: ''
     });
 
     const [pgDetails, setPgDetails] = useState({
@@ -62,12 +85,13 @@ const PropertyRegistrationModal = ({ isOpen, onClose, onComplete, userId }) => {
         city: '',
         colonyArea: '',
         pincode: '',
-        googleMapsLink: ''
+        googleMapsLink: '',
+        fullAddress: ''
     });
 
-    const [roomDetails, setRoomDetails] = useState({
+    const [hotelDetails, setHotelDetails] = useState({
         managerName: '',
-        roomName: '',
+        hotelName: '',
         contactNumber: '',
         email: '',
         totalRooms: '',
@@ -75,14 +99,25 @@ const PropertyRegistrationModal = ({ isOpen, onClose, onComplete, userId }) => {
         city: '',
         colonyArea: '',
         pincode: '',
-        googleMapsLink: ''
+        googleMapsLink: '',
+        fullAddress: ''
+    });
+
+    const [bankDetails, setBankDetails] = useState({
+        accountHolderName: '',
+        bankName: '',
+        accountNumber: '',
+        ifscCode: ''
     });
 
     const [markerPosition, setMarkerPosition] = useState([17.3850, 78.4867]);
     const [mapCenter, setMapCenter] = useState([17.3850, 78.4867]);
     const [isSearchingLocation, setIsSearchingLocation] = useState(false);
+    const [isSearching, setIsSearching] = useState(false);
     const [searchResults, setSearchResults] = useState([]);
+    const [hasNoResults, setHasNoResults] = useState(false);
     const searchResultRef = useRef(null);
+    const debounceTimer = useRef(null);
 
     // Reset state when modal opens
     useEffect(() => {
@@ -90,19 +125,19 @@ const PropertyRegistrationModal = ({ isOpen, onClose, onComplete, userId }) => {
             setRegistrationStep(1);
             setPropertyType('Apartment');
             setErrorFields([]);
+            setIsSubmitting(false);
             setApartmentDetails({
                 managerName: '',
                 apartmentName: '',
                 contactNumber: '',
                 email: '',
                 totalFlats: '',
-                liftAvailable: 'Yes',
-                parkingAvailable: 'Yes',
                 state: '',
                 city: '',
                 colonyArea: '',
                 pincode: '',
-                googleMapsLink: ''
+                googleMapsLink: '',
+                fullAddress: ''
             });
             setPgDetails({
                 managerName: '',
@@ -116,11 +151,12 @@ const PropertyRegistrationModal = ({ isOpen, onClose, onComplete, userId }) => {
                 city: '',
                 colonyArea: '',
                 pincode: '',
-                googleMapsLink: ''
+                googleMapsLink: '',
+                fullAddress: ''
             });
-            setRoomDetails({
+            setHotelDetails({
                 managerName: '',
-                roomName: '',
+                hotelName: '',
                 contactNumber: '',
                 email: '',
                 totalRooms: '',
@@ -128,14 +164,34 @@ const PropertyRegistrationModal = ({ isOpen, onClose, onComplete, userId }) => {
                 city: '',
                 colonyArea: '',
                 pincode: '',
-                googleMapsLink: ''
+                googleMapsLink: '',
+                fullAddress: ''
+            });
+            setBankDetails({
+                accountHolderName: '',
+                bankName: '',
+                accountNumber: '',
+                ifscCode: ''
             });
             setMarkerPosition([17.3850, 78.4867]);
             setMapCenter([17.3850, 78.4867]);
             setIsSearchingLocation(false);
             setSearchResults([]);
+            setHasNoResults(false);
+            setIsSearching(false);
         }
     }, [isOpen]);
+
+    // Click outside search suggestions
+    useEffect(() => {
+        const handleClickOutside = (event) => {
+            if (searchResultRef.current && !searchResultRef.current.contains(event.target)) {
+                setSearchResults([]);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
 
     const handleInputChange = (e) => {
         const { name, value } = e.target;
@@ -144,9 +200,17 @@ const PropertyRegistrationModal = ({ isOpen, onClose, onComplete, userId }) => {
         } else if (propertyType === 'PGs') {
             setPgDetails(prev => ({ ...prev, [name]: value }));
         } else {
-            setRoomDetails(prev => ({ ...prev, [name]: value }));
+            setHotelDetails(prev => ({ ...prev, [name]: value }));
         }
 
+        if (errorFields.includes(name)) {
+            setErrorFields(prev => prev.filter(f => f !== name));
+        }
+    };
+
+    const handleBankInputChange = (e) => {
+        const { name, value } = e.target;
+        setBankDetails(prev => ({ ...prev, [name]: value }));
         if (errorFields.includes(name)) {
             setErrorFields(prev => prev.filter(f => f !== name));
         }
@@ -170,7 +234,7 @@ const PropertyRegistrationModal = ({ isOpen, onClose, onComplete, userId }) => {
                 } else if (propertyType === 'PGs') {
                     setPgDetails(prev => ({ ...prev, ...updates }));
                 } else {
-                    setRoomDetails(prev => ({ ...prev, ...updates }));
+                    setHotelDetails(prev => ({ ...prev, ...updates }));
                 }
             }
         } catch (error) {
@@ -181,18 +245,15 @@ const PropertyRegistrationModal = ({ isOpen, onClose, onComplete, userId }) => {
     const handleSelectLocation = (item) => {
         const address = item.address || {};
         
-        // Extract broader location for City
+        // 🌍 Intelligent Address Mapping
         const state = address.state || address.region || '';
-        const city = address.city || address.state_district || address.town || address.municipality || '';
-        
-        // Extract specific location for Colony/Area
-        const colonyArea = address.suburb || address.neighbourhood || address.village || address.hamlet || address.road || '';
-
+        const city = address.city || address.town || address.municipality || address.state_district || '';
+        const colonyArea = address.suburb || address.neighbourhood || address.subdistrict || address.village || address.hamlet || address.road || '';
         const lat = item.lat || markerPosition[0];
         const lon = item.lon || markerPosition[1];
         const googleMapsLink = `https://www.google.com/maps?q=${lat},${lon}`;
         const pincode = address.postcode || address.pincode || '';
-
+        
         const updates = { state, city, colonyArea, pincode, googleMapsLink };
 
         if (propertyType === 'Apartment') {
@@ -200,13 +261,38 @@ const PropertyRegistrationModal = ({ isOpen, onClose, onComplete, userId }) => {
         } else if (propertyType === 'PGs') {
             setPgDetails(prev => ({ ...prev, ...updates }));
         } else {
-            setRoomDetails(prev => ({ ...prev, ...updates }));
+            setHotelDetails(prev => ({ ...prev, ...updates }));
         }
 
         const newPos = [parseFloat(lat), parseFloat(lon)];
         setMarkerPosition(newPos);
         setMapCenter(newPos);
         setSearchResults([]);
+    };
+
+    const handleSearchLocation = (query) => {
+        if (!query || query.length < 3) {
+            setSearchResults([]);
+            setHasNoResults(false);
+            return;
+        }
+
+        if (debounceTimer.current) clearTimeout(debounceTimer.current);
+
+        debounceTimer.current = setTimeout(async () => {
+            setIsSearching(true);
+            setHasNoResults(false);
+            try {
+                const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&addressdetails=1&limit=5&accept-language=en`);
+                const data = await response.json();
+                setSearchResults(data);
+                setHasNoResults(data.length === 0);
+            } catch (error) {
+                console.error("Search error:", error);
+            } finally {
+                setIsSearching(false);
+            }
+        }, 600);
     };
 
     const handleCurrentLocation = () => {
@@ -217,7 +303,7 @@ const PropertyRegistrationModal = ({ isOpen, onClose, onComplete, userId }) => {
                 const { latitude, longitude } = pos.coords;
                 setMarkerPosition([latitude, longitude]);
                 setMapCenter([latitude, longitude]);
-                const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&addressdetails=1`);
+                const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&addressdetails=1&accept-language=en`);
                 const data = await response.json();
                 handleSelectLocation(data);
                 setIsSearchingLocation(false);
@@ -235,8 +321,8 @@ const PropertyRegistrationModal = ({ isOpen, onClose, onComplete, userId }) => {
         const errors = [];
         if (registrationStep === 1) {
             const isApt = propertyType === 'Apartment';
-            const isRoom = propertyType === 'Room';
-            const details = isApt ? apartmentDetails : (isRoom ? roomDetails : pgDetails);
+            const isHotel = propertyType === 'Hotel';
+            const details = isApt ? apartmentDetails : (isHotel ? hotelDetails : pgDetails);
 
             if (!details.managerName) errors.push("managerName");
             if (isApt && !details.apartmentName) errors.push("apartmentName");
@@ -245,18 +331,18 @@ const PropertyRegistrationModal = ({ isOpen, onClose, onComplete, userId }) => {
                 if (!details.pgType) errors.push("pgType");
                 if (!details.isProvidingAC) errors.push("isProvidingAC");
             }
-            if (isRoom && !details.roomName) errors.push("roomName");
+            if (isHotel && !details.hotelName) errors.push("hotelName");
             if (!details.contactNumber) errors.push("contactNumber");
             if (!details.email) errors.push("email");
             if (isApt && !details.totalFlats) errors.push("totalFlats");
-            if ((propertyType === 'PGs' || isRoom) && !details.totalRooms) errors.push("totalRooms");
+            if ((propertyType === 'PGs' || isHotel) && !details.totalRooms) errors.push("totalRooms");
         } else if (registrationStep === 2) {
-            const details = propertyType === 'Apartment' ? apartmentDetails : (propertyType === 'PGs' ? pgDetails : roomDetails);
+            const details = propertyType === 'Apartment' ? apartmentDetails : (propertyType === 'PGs' ? pgDetails : hotelDetails);
             if (!details.state) errors.push("state");
             if (!details.city) errors.push("city");
             if (!details.colonyArea) errors.push("colonyArea");
             if (!details.pincode) errors.push("pincode");
-            if (!details.googleMapsLink) errors.push("googleMapsLink");
+            if (!details.fullAddress) errors.push("fullAddress");
         }
 
         if (errors.length > 0) {
@@ -265,17 +351,18 @@ const PropertyRegistrationModal = ({ isOpen, onClose, onComplete, userId }) => {
         }
 
         setErrorFields([]);
-        setRegistrationStep(s => s + 1);
+        setRegistrationStep(s => s === 2 ? 4 : s + 1);
     };
 
     const handleSubmit = async () => {
+        setIsSubmitting(true);
         const isApt = propertyType === 'Apartment';
-        const isRoom = propertyType === 'Room';
-        const details = isApt ? apartmentDetails : (isRoom ? roomDetails : pgDetails);
+        const isHotel = propertyType === 'Hotel';
+        const details = isApt ? apartmentDetails : (isHotel ? hotelDetails : pgDetails);
 
         const finalData = {
             type: propertyType,
-            name: isApt ? details.apartmentName : (isRoom ? details.roomName : details.pgName),
+            name: isApt ? details.apartmentName : (isHotel ? details.hotelName : details.pgName),
             manager: details.managerName,
             contactNumber: details.contactNumber,
             email: details.email,
@@ -286,366 +373,492 @@ const PropertyRegistrationModal = ({ isOpen, onClose, onComplete, userId }) => {
                 city: details.city,
                 area: details.colonyArea,
                 pincode: details.pincode,
-                googleMapsLink: details.googleMapsLink
+                googleMapsLink: details.googleMapsLink,
+                fullAddress: details.fullAddress
             },
-            status: 'Processing', // Requires Admin Approval
+            status: 'Processing',
             city: details.city,
             state: details.state,
             pincode: details.pincode,
             googleMapsLink: details.googleMapsLink,
-            features: isApt ? {
-                lift: details.liftAvailable,
-                parking: details.parkingAvailable
-            } : (isRoom ? {} : {
+            fullAddress: details.fullAddress,
+            features: isApt ? {} : (isHotel ? {} : {
                 pgType: details.pgType,
                 ac: details.isProvidingAC
-            })
+            }),
+            bankStatus: 'Pending'
         };
 
-        if (onComplete) {
-            onComplete(finalData);
-            setRegistrationStep(4);
+        try {
+            if (onComplete) {
+                await onComplete(finalData);
+            }
+            setRegistrationStep(5);
+        } catch (err) {
+            console.error(err);
+        } finally {
+            setIsSubmitting(false);
         }
     };
 
     if (!isOpen) return null;
 
-    return (
-        <div className="pp-modal-overlay">
-            <div className="pp-modal-content" style={{ width: '500px', maxWidth: '90vw', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-                <div className="pp-modal-header" style={{
-                    background: 'linear-gradient(135deg, var(--pp-primary) 0%, #148f85 100%)',
-                    color: 'white',
-                    flexDirection: 'column',
-                    alignItems: 'stretch',
-                    padding: '16px 20px'
-                }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                        <h3 style={{ margin: 0, color: 'white' }}>Property Registration</h3>
-                        <button className="pp-close-btn pp-close-btn-light" onClick={onClose}>
-                            <IoCloseOutline size={22} />
-                        </button>
-                    </div>
+    const steps = [
+        { id: 1, label: 'Basic Info' },
+        { id: 2, label: 'Location' },
+        { id: 4, label: 'Review' },
+        { id: 5, label: 'Success' }
+    ];
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        {[1, 2, 3, 4].map((step) => (
-                            <div key={step} style={{ display: 'flex', alignItems: 'center', flex: step === 4 ? 'none' : 1 }}>
-                                <div style={{
-                                    width: '28px',
-                                    height: '28px',
-                                    borderRadius: '50%',
-                                    background: registrationStep >= step ? 'white' : 'rgba(255,255,255,0.3)',
-                                    color: registrationStep >= step ? '#1aa79c' : 'white',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    fontSize: '14px',
-                                    fontWeight: '700'
-                                }}>
-                                    {registrationStep > step ? <IoCheckmarkCircle size={20} /> : step}
+    return (
+        <AnimatePresence>
+            {isOpen && (
+                <div className="pp-modal-overlay">
+                    <motion.div 
+                        initial={{ opacity: 0, scale: 0.9, y: 20 }}
+                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        exit={{ opacity: 0, scale: 0.9, y: 20 }}
+                        className="pp-modal-premium"
+                    >
+                        {/* Header Section */}
+                        <div className="pp-modal-header-premium">
+                            <div className="header-top">
+                                <h3>Property Registration</h3>
+                                <button className="pp-close-btn-premium" onClick={onClose}>
+                                    <X size={20} />
+                                </button>
+                            </div>
+                            
+                            {/* Modern Step Indicator */}
+                            <div className="pp-step-indicator-premium">
+                                {steps.map((step, idx) => (
+                                    <div key={step.id} className={`step-node ${registrationStep >= step.id ? 'active' : ''} ${registrationStep > step.id ? 'completed' : ''}`}>
+                                        <div className="step-circle">
+                                            {registrationStep > step.id ? <CheckCircle2 size={16} /> : step.id}
+                                        </div>
+                                        <span className="step-label">{step.label}</span>
+                                        {idx < steps.length - 1 && <div className="step-line" />}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* Modal Body with Animations */}
+                        <div className="pp-modal-body-premium">
+                            <AnimatePresence mode="wait">
+                                {registrationStep === 1 && (
+                                    <motion.div 
+                                        key="step1"
+                                        initial={{ opacity: 0, x: 20 }}
+                                        animate={{ opacity: 1, x: 0 }}
+                                        exit={{ opacity: 0, x: -20 }}
+                                        className="step-container"
+                                    >
+                                        <div className="section-header-premium">
+                                            <Sparkles size={18} className="text-teal" />
+                                            <span>Start your journey with StayZen</span>
+                                        </div>
+
+                                        <div className="property-type-grid-premium">
+                                            {[
+                                                { id: 'Apartment', label: 'Apartment', icon: Building2 },
+                                                { id: 'PGs', label: 'PG / Hostel', icon: Home },
+                                                { id: 'Hotel', label: 'Hotel', icon: Hotel }
+                                            ].map(item => (
+                                                <div 
+                                                    key={item.id}
+                                                    className={`property-type-card ${propertyType === item.id ? 'selected' : ''}`}
+                                                    onClick={() => setPropertyType(item.id)}
+                                                >
+                                                    <item.icon size={24} />
+                                                    <span>{item.label}</span>
+                                                    {propertyType === item.id && <div className="card-check"><CheckCircle2 size={14} /></div>}
+                                                </div>
+                                            ))}
+                                        </div>
+
+                                        <div className="premium-form-grid">
+                                            <div className="premium-input-group">
+                                                <label>Manager Name</label>
+                                                <input 
+                                                    type="text" 
+                                                    name="managerName" 
+                                                    placeholder="Anand Rao"
+                                                    value={propertyType === 'Apartment' ? apartmentDetails.managerName : (propertyType === 'PGs' ? pgDetails.managerName : hotelDetails.managerName)}
+                                                    onChange={handleInputChange}
+                                                    className={errorFields.includes('managerName') ? 'error' : ''}
+                                                />
+                                            </div>
+                                            <div className="premium-input-group">
+                                                <label>{propertyType === 'Apartment' ? 'Apartment Name' : (propertyType === 'PGs' ? 'PG / Hostel Name' : 'Hotel Name')}</label>
+                                                <input 
+                                                    type="text" 
+                                                    name={propertyType === 'Apartment' ? "apartmentName" : (propertyType === 'PGs' ? "pgName" : "hotelName")}
+                                                    placeholder={propertyType === 'Apartment' ? "e.g. Green Meadows" : (propertyType === 'PGs' ? "e.g. StayZen PG" : "e.g. Grand Plaza")}
+                                                    value={propertyType === 'Apartment' ? apartmentDetails.apartmentName : (propertyType === 'PGs' ? pgDetails.pgName : hotelDetails.hotelName)}
+                                                    onChange={handleInputChange}
+                                                    className={errorFields.includes(propertyType === 'Apartment' ? 'apartmentName' : (propertyType === 'PGs' ? 'pgName' : 'hotelName')) ? 'error' : ''}
+                                                />
+                                            </div>
+                                            <div className="premium-input-group">
+                                                <label>Contact Number</label>
+                                                <input 
+                                                    type="tel" 
+                                                    name="contactNumber" 
+                                                    placeholder="+91 98765 43210"
+                                                    value={propertyType === 'Apartment' ? apartmentDetails.contactNumber : (propertyType === 'PGs' ? pgDetails.contactNumber : hotelDetails.contactNumber)}
+                                                    onChange={handleInputChange}
+                                                    className={errorFields.includes('contactNumber') ? 'error' : ''}
+                                                />
+                                            </div>
+                                            <div className="premium-input-group">
+                                                <label>Email Address</label>
+                                                <input 
+                                                    type="email" 
+                                                    name="email" 
+                                                    placeholder="manager@stayzen.com"
+                                                    value={propertyType === 'Apartment' ? apartmentDetails.email : (propertyType === 'PGs' ? pgDetails.email : hotelDetails.email)}
+                                                    onChange={handleInputChange}
+                                                    className={errorFields.includes('email') ? 'error' : ''}
+                                                />
+                                            </div>
+                                            <div className="premium-input-group">
+                                                <label>{propertyType === 'Apartment' ? 'Total Flats' : 'Total Rooms'}</label>
+                                                <input 
+                                                    type="number" 
+                                                    name={propertyType === 'Apartment' ? "totalFlats" : "totalRooms"} 
+                                                    placeholder="10"
+                                                    value={propertyType === 'Apartment' ? apartmentDetails.totalFlats : (propertyType === 'PGs' ? pgDetails.totalRooms : hotelDetails.totalRooms)}
+                                                    onChange={handleInputChange}
+                                                    className={errorFields.includes(propertyType === 'Apartment' ? 'totalFlats' : 'totalRooms') ? 'error' : ''}
+                                                />
+                                            </div>
+                                        </div>
+
+                                        {propertyType === 'PGs' && (
+                                            <div className="premium-form-grid" style={{ marginTop: '12px' }}>
+                                                <div className="premium-input-group">
+                                                    <label>PG / Hostel Type</label>
+                                                    <select name="pgType" value={pgDetails.pgType} onChange={handleInputChange} className={errorFields.includes('pgType') ? 'error' : ''}>
+                                                        <option value="">Select</option>
+                                                        <option value="Boys PG">Boys PG</option>
+                                                        <option value="Girls PG">Girls PG</option>
+                                                        <option value="Co-Living">Co-Living</option>
+                                                    </select>
+                                                </div>
+                                                <div className="premium-input-group">
+                                                    <label>AC Rooms</label>
+                                                    <select name="isProvidingAC" value={pgDetails.isProvidingAC} onChange={handleInputChange} className={errorFields.includes('isProvidingAC') ? 'error' : ''}>
+                                                        <option value="">Select</option>
+                                                        <option value="Yes">Yes</option>
+                                                        <option value="No">No</option>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </motion.div>
+                                )}
+
+                                {registrationStep === 2 && (
+                                    <motion.div 
+                                        key="step2"
+                                        initial={{ opacity: 0, x: 20 }}
+                                        animate={{ opacity: 1, x: 0 }}
+                                        exit={{ opacity: 0, x: -20 }}
+                                        className="step-container"
+                                    >
+                                        <div className="section-header-premium">
+                                            <MapPin size={18} className="text-teal" />
+                                            <span>Tag the precise property location</span>
+                                        </div>
+
+                                        <div className="premium-form-grid">
+                                            <div className="premium-input-group">
+                                                <label>Pincode</label>
+                                                <input 
+                                                    type="text" 
+                                                    name="pincode" 
+                                                    placeholder="500081"
+                                                    maxLength="6"
+                                                    value={propertyType === 'Apartment' ? apartmentDetails.pincode : (propertyType === 'PGs' ? pgDetails.pincode : hotelDetails.pincode)}
+                                                    onChange={(e) => {
+                                                        handleInputChange(e);
+                                                        if (e.target.value.length === 6) handlePincodeLookup(e.target.value);
+                                                    }}
+                                                    className={errorFields.includes('pincode') ? 'error' : ''}
+                                                />
+                                            </div>
+                                            <div className="premium-input-group">
+                                                <label>Locality / Area</label>
+                                                <input 
+                                                    type="text" 
+                                                    name="colonyArea" 
+                                                    placeholder="e.g. Madhapur"
+                                                    value={propertyType === 'Apartment' ? apartmentDetails.colonyArea : (propertyType === 'PGs' ? pgDetails.colonyArea : hotelDetails.colonyArea)}
+                                                    onChange={handleInputChange}
+                                                    className={errorFields.includes('colonyArea') ? 'error' : ''}
+                                                />
+                                            </div>
+                                        </div>
+
+                                        <div className="premium-form-grid">
+                                            <div className="premium-input-group">
+                                                <label>City</label>
+                                                <input 
+                                                    type="text" name="city" placeholder="Hyderabad"
+                                                    value={propertyType === 'Apartment' ? apartmentDetails.city : (propertyType === 'PGs' ? pgDetails.city : hotelDetails.city)}
+                                                    onChange={handleInputChange}
+                                                    className={errorFields.includes('city') ? 'error' : ''}
+                                                />
+                                            </div>
+                                            <div className="premium-input-group">
+                                                <label>State</label>
+                                                <input 
+                                                    type="text" name="state" placeholder="Telangana"
+                                                    value={propertyType === 'Apartment' ? apartmentDetails.state : (propertyType === 'PGs' ? pgDetails.state : hotelDetails.state)}
+                                                    onChange={handleInputChange}
+                                                    className={errorFields.includes('state') ? 'error' : ''}
+                                                />
+                                            </div>
+                                        </div>
+
+                                            {/* NEW: Full Address Field */}
+                                            <div className="premium-input-group" style={{ marginTop: '16px', marginBottom: '16px' }}>
+                                                <label>Full Address (Door No, Street, Landmark etc.)</label>
+                                                <textarea 
+                                                    name="fullAddress"
+                                                    placeholder="Enter your complete address details here..."
+                                                    value={propertyType === 'Apartment' ? apartmentDetails.fullAddress : (propertyType === 'PGs' ? pgDetails.fullAddress : hotelDetails.fullAddress)}
+                                                    onChange={handleInputChange}
+                                                    className={`premium-textarea ${errorFields.includes('fullAddress') ? 'error' : ''}`}
+                                                    style={{ minHeight: '80px', borderRadius: '14px', padding: '12px', border: '2px solid #e2e8f0', background: '#f8fafc', width: '100%', outline: 'none', fontSize: '14px' }}
+                                                />
+                                            </div>
+
+                                            <div className="premium-location-selector">
+                                            {/* Standalone Search Bar */}
+                                            <div className="premium-input-group" style={{ marginBottom: '16px' }}>
+                                                <label>Search for your location</label>
+                                                <div className="map-search-container" ref={searchResultRef}>
+                                                    <div className="search-pill-standalone">
+                                                        {isSearching ? <Loader2 className="search-pill-icon pp-spin" size={18} /> : <Search className="search-pill-icon" size={18} />}
+                                                        <input 
+                                                            type="text" 
+                                                            placeholder="Search building, street, or area..."
+                                                            onChange={(e) => handleSearchLocation(e.target.value)}
+                                                            className="map-floating-input"
+                                                        />
+                                                    </div>
+
+                                                    {(searchResults.length > 0 || hasNoResults) && (
+                                                        <div className="map-suggestions-float-standalone">
+                                                            {searchResults.length > 0 ? (
+                                                                searchResults.map((item, idx) => (
+                                                                    <div 
+                                                                        key={idx} 
+                                                                        className="suggestion-row"
+                                                                        onClick={() => handleSelectLocation(item)}
+                                                                    >
+                                                                        <MapPin size={16} className="suggestion-row-icon" />
+                                                                        <div className="suggestion-row-text">
+                                                                            <span className="name">{item.display_name.split(',')[0]}</span>
+                                                                            <span className="desc">{item.display_name.split(',').slice(1).join(',')}</span>
+                                                                        </div>
+                                                                    </div>
+                                                                ))
+                                                            ) : (
+                                                                <div className="suggestion-row empty">
+                                                                    <AlertCircle size={16} />
+                                                                    <span>No locations found. Try being more specific.</span>
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </div>
+
+                                            {/* Google Maps Link Field with Detection Arrow */}
+                                            <div className="premium-input-group" style={{ marginBottom: '16px' }}>
+                                                <label>Google Maps Link (Automated)</label>
+                                                <div className="map-link-detect-wrapper">
+                                                    <input 
+                                                        type="text" 
+                                                        name="googleMapsLink"
+                                                        placeholder="Auto-populated Maps link"
+                                                        value={propertyType === 'Apartment' ? apartmentDetails.googleMapsLink : (propertyType === 'PGs' ? pgDetails.googleMapsLink : hotelDetails.googleMapsLink)}
+                                                        onChange={handleInputChange}
+                                                        className="map-link-input"
+                                                    />
+                                                    <button 
+                                                        className={`detect-location-btn ${isSearchingLocation ? 'loading' : ''}`}
+                                                        onClick={handleCurrentLocation}
+                                                        disabled={isSearchingLocation}
+                                                        title="Detect current location"
+                                                        type="button"
+                                                    >
+                                                        {isSearchingLocation ? <Loader2 className="pp-spin" size={20} /> : <Navigation size={20} />}
+                                                    </button>
+                                                </div>
+                                            </div>
+
+                                            <div className="map-preview-premium">
+                                                <MapContainer center={mapCenter} zoom={13} style={{ height: '100%', width: '100%' }}>
+                                                    <TileLayer url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png" />
+                                                    <LocationMarker position={markerPosition} onPositionChange={async (pos) => {
+                                                        const { lat, lng } = pos;
+                                                        setMarkerPosition([lat, lng]);
+                                                        try {
+                                                            const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&addressdetails=1&accept-language=en`);
+                                                            const data = await response.json();
+                                                            handleSelectLocation(data);
+                                                        } catch (err) {
+                                                            console.error("Marker move error:", err);
+                                                        }
+                                                    }} />
+                                                    <RecenterMap center={mapCenter} />
+                                                </MapContainer>
+
+                                                {/* Bottom Hint Pill */}
+                                                <div className="map-bottom-pill">
+                                                    <MousePointer2 size={14} />
+                                                    <span>Move marker to your exact location</span>
+                                                </div>
+                                            </div>
+
+                                            <div className="location-data-display">
+                                                <div className="location-pill-wrap">
+                                                    <div className="loc-pill">
+                                                        <MapPin size={14} />
+                                                        <span>{propertyType === 'Apartment' ? (apartmentDetails.city || 'Select city') : (propertyType === 'Hotel' ? (hotelDetails.city || 'Select city') : (pgDetails.city || 'Select city'))}</span>
+                                                    </div>
+                                                    {(propertyType === 'Apartment' ? apartmentDetails.pincode : (propertyType === 'Hotel' ? hotelDetails.pincode : pgDetails.pincode)) && (
+                                                        <div className="loc-pill secondary">
+                                                            <span>ZIP {propertyType === 'Apartment' ? apartmentDetails.pincode : (propertyType === 'Hotel' ? hotelDetails.pincode : pgDetails.pincode)}</span>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                                <a 
+                                                    href={propertyType === 'Apartment' ? apartmentDetails.googleMapsLink : (propertyType === 'PGs' ? pgDetails.googleMapsLink : hotelDetails.googleMapsLink)} 
+                                                    target="_blank" 
+                                                    rel="noreferrer"
+                                                    className="map-external-link"
+                                                >
+                                                    Final Check on Maps <ChevronRight size={14} />
+                                                </a>
+                                            </div>
+                                        </div>
+                                    </motion.div>
+                                )}
+
+
+
+                                {registrationStep === 4 && (
+                                    <motion.div 
+                                        key="step4"
+                                        initial={{ opacity: 0, scale: 0.95 }}
+                                        animate={{ opacity: 1, scale: 1 }}
+                                        exit={{ opacity: 0, scale: 0.95 }}
+                                        className="step-container review-container"
+                                    >
+                                        <div className="review-hero">
+                                            <Info size={40} className="text-teal" />
+                                            <h3>Verify Property Details</h3>
+                                            <p>Please double-check the information before submission.</p>
+                                        </div>
+
+                                        <div className="review-summary-premium">
+                                            <div className="review-item">
+                                                <span>Property Name</span>
+                                                <strong>{propertyType === 'Apartment' ? apartmentDetails.apartmentName : (propertyType === 'PGs' ? pgDetails.pgName : hotelDetails.hotelName)}</strong>
+                                            </div>
+                                            <div className="review-item">
+                                                <span>Property Type</span>
+                                                <strong className="text-teal">{propertyType === 'Apartment' ? 'Apartment' : (propertyType === 'PGs' ? 'PG / Hostel' : 'Hotel')}</strong>
+                                            </div>
+                                            <div className="review-item">
+                                                <span>Manager</span>
+                                                <strong>{propertyType === 'Apartment' ? apartmentDetails.managerName : (propertyType === 'PGs' ? pgDetails.managerName : hotelDetails.managerName)}</strong>
+                                            </div>
+                                            <div className="review-item">
+                                                <span>Capacity</span>
+                                                <strong>{propertyType === 'Apartment' ? `${apartmentDetails.totalFlats} Flats` : `${pgDetails.totalRooms || hotelDetails.totalRooms} Rooms`}</strong>
+                                            </div>
+                                            <div className="review-item">
+                                                <span>Location</span>
+                                                <strong>{propertyType === 'Apartment' ? `${apartmentDetails.colonyArea}, ${apartmentDetails.city}` : (propertyType === 'PGs' ? `${pgDetails.colonyArea}, ${pgDetails.city}` : `${hotelDetails.colonyArea}, ${hotelDetails.city}`)}</strong>
+                                            </div>
+                                        </div>
+                                        
+                                        <div className="disclaimer-premium">
+                                            <AlertCircle size={14} />
+                                            <span>By submitting, you agree to StayZen's terms for property owners.</span>
+                                        </div>
+                                    </motion.div>
+                                )}
+
+                                {registrationStep === 5 && (
+                                    <motion.div 
+                                        key="step5"
+                                        initial={{ opacity: 0, y: 30 }}
+                                        animate={{ opacity: 1, y: 0 }}
+                                        className="step-container success-container"
+                                    >
+                                        <div className="success-lottie-proxy">
+                                            <div className="icon-wrap">
+                                                <Rocket className="rocket-anim" size={48} />
+                                                <Sparkles className="spark-1" size={16} />
+                                                <Sparkles className="spark-2" size={16} />
+                                            </div>
+                                        </div>
+                                        <h2>Submission Received!</h2>
+                                        <p>Your property registration is now under review by our admin panel. Usually takes less than 24 hours.</p>
+                                        <div className="next-steps-premium">
+                                            <div className="step-point">1. Admin reviews documentation</div>
+                                            <div className="step-point">2. Automated verification check</div>
+                                            <div className="step-point">3. Live on StayZen platform</div>
+                                        </div>
+                                    </motion.div>
+                                )}
+                            </AnimatePresence>
+                        </div>
+
+                        {/* Footer Section */}
+                        <div className="pp-modal-footer-premium">
+                            {errorFields.length > 0 && registrationStep < 3 && (
+                                <div className="error-hint-premium">
+                                    <AlertCircle size={14} />
+                                    <span>Fill all required fields</span>
                                 </div>
-                                {step < 4 && (
-                                    <div style={{
-                                        height: '2px',
-                                        flex: 1,
-                                        background: registrationStep > step ? 'white' : 'rgba(255,255,255,0.3)',
-                                        margin: '0 8px'
-                                    }} />
+                            )}
+                            
+                            <div className="footer-actions-premium">
+                                {registrationStep < 5 && (
+                                    <button 
+                                        className="btn-cancel-premium" 
+                                        onClick={() => registrationStep === 1 ? onClose() : setRegistrationStep(s => s === 4 ? 2 : s - 1)}
+                                    >
+                                        {registrationStep === 1 ? 'Discard' : 'Go Back'}
+                                    </button>
+                                )}
+                                {registrationStep < 4 ? (
+                                    <button className="btn-continue-premium" onClick={handleStepContinue}>
+                                        Continue <ChevronRight size={18} />
+                                    </button>
+                                ) : (
+                                    registrationStep === 4 ? (
+                                        <button className="btn-submit-premium" onClick={handleSubmit} disabled={isSubmitting}>
+                                            {isSubmitting ? <Loader2 className="pp-spin" size={18} /> : 'Register Property'}
+                                        </button>
+                                    ) : (
+                                        <button className="btn-submit-premium" onClick={onClose}>Done</button>
+                                    )
                                 )}
                             </div>
-                        ))}
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '12px', fontSize: '12px', fontWeight: '600' }}>
-                        <span style={{ opacity: registrationStep >= 1 ? 1 : 0.6 }}>Basic Info</span>
-                        <span style={{ opacity: registrationStep >= 2 ? 1 : 0.6 }}>Location</span>
-                        <span style={{ opacity: registrationStep >= 3 ? 1 : 0.6 }}>Confirmation</span>
-                        <span style={{ opacity: registrationStep >= 4 ? 1 : 0.6 }}>Complete</span>
-                    </div>
+                        </div>
+                    </motion.div>
                 </div>
-
-                <div className="pp-modal-body">
-                    {registrationStep === 1 && (
-                        <div style={{ animation: 'ppFadeIn 0.4s ease' }}>
-                            <div className="pp-modal-section-title">
-                                <IoInformationCircleOutline size={16} />
-                                Property Type & Basic Details
-                            </div>
-                            <div className="pp-form-group">
-                                <label>What type of property is this?</label>
-                                <div style={{ display: 'flex', background: '#f3f4f6', padding: '4px', borderRadius: '12px', gap: '4px' }}>
-                                    {['Apartment', 'PGs', 'Room'].map(type => (
-                                        <button
-                                            key={type}
-                                            onClick={() => setPropertyType(type)}
-                                            style={{
-                                                flex: 1, padding: '10px', border: 'none', borderRadius: '10px',
-                                                background: propertyType === type ? 'white' : 'transparent',
-                                                color: propertyType === type ? '#1aa79c' : '#6b7280',
-                                                fontWeight: '600', cursor: 'pointer', transition: 'all 0.2s'
-                                            }}
-                                        >
-                                            {type === 'PGs' ? 'PG / Hostel' : (type === 'Room' ? 'Rooms' : type)}
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-
-                            <div className="pp-form-grid">
-                                <div className="pp-form-group">
-                                    <label>MANAGER NAME <span style={{ color: '#ef4444' }}>*</span></label>
-                                    <input
-                                        type="text"
-                                        name="managerName"
-                                        value={propertyType === 'Apartment' ? apartmentDetails.managerName : (propertyType === 'PGs' ? pgDetails.managerName : roomDetails.managerName)}
-                                        onChange={handleInputChange}
-                                        className={`pp-form-input ${errorFields.includes('managerName') ? 'error' : ''}`}
-                                        placeholder="e.g. Anand"
-                                    />
-                                </div>
-                                <div className="pp-form-group">
-                                    <label>{propertyType === 'Apartment' ? 'APARTMENT NAME' : (propertyType === 'PGs' ? 'PG NAME' : 'ROOM NAME')} <span style={{ color: '#ef4444' }}>*</span></label>
-                                    <input
-                                        type="text"
-                                        name={propertyType === 'Apartment' ? "apartmentName" : (propertyType === 'PGs' ? "pgName" : "roomName")}
-                                        value={propertyType === 'Apartment' ? apartmentDetails.apartmentName : (propertyType === 'PGs' ? pgDetails.pgName : roomDetails.roomName)}
-                                        onChange={handleInputChange}
-                                        className={`pp-form-input ${errorFields.includes(propertyType === 'Apartment' ? 'apartmentName' : (propertyType === 'PGs' ? 'pgName' : 'roomName')) ? 'error' : ''}`}
-                                        placeholder="e.g. Green Meadows"
-                                    />
-                                </div>
-                            </div>
-
-                            <div className="pp-form-grid">
-                                <div className="pp-form-group">
-                                    <label>CONTACT NUMBER <span style={{ color: '#ef4444' }}>*</span></label>
-                                    <input
-                                        type="text"
-                                        name="contactNumber"
-                                        value={propertyType === 'Apartment' ? apartmentDetails.contactNumber : (propertyType === 'PGs' ? pgDetails.contactNumber : roomDetails.contactNumber)}
-                                        onChange={handleInputChange}
-                                        className={`pp-form-input ${errorFields.includes('contactNumber') ? 'error' : ''}`}
-                                        placeholder="e.g. 9876543210"
-                                    />
-                                </div>
-                                <div className="pp-form-group">
-                                    <label>EMAIL ADDRESS <span style={{ color: '#ef4444' }}>*</span></label>
-                                    <input
-                                        type="email"
-                                        name="email"
-                                        value={propertyType === 'Apartment' ? apartmentDetails.email : (propertyType === 'PGs' ? pgDetails.email : roomDetails.email)}
-                                        onChange={handleInputChange}
-                                        className={`pp-form-input ${errorFields.includes('email') ? 'error' : ''}`}
-                                        placeholder="e.g. manager@stayzen.com"
-                                    />
-                                </div>
-                            </div>
-
-                            <div className="pp-form-grid">
-                                <div className="pp-form-group">
-                                    <label>TOTAL ROOMS/UNITS <span style={{ color: '#ef4444' }}>*</span></label>
-                                    <input
-                                        type="number"
-                                        name={propertyType === 'Apartment' ? "totalFlats" : "totalRooms"}
-                                        value={propertyType === 'Apartment' ? apartmentDetails.totalFlats : (propertyType === 'PGs' ? pgDetails.totalRooms : roomDetails.totalRooms)}
-                                        onChange={handleInputChange}
-                                        className={`pp-form-input ${errorFields.includes(propertyType === 'Apartment' ? 'totalFlats' : 'totalRooms') ? 'error' : ''}`}
-                                        placeholder="e.g. 10"
-                                    />
-                                </div>
-                            </div>
-
-                            {propertyType === 'Apartment' && (
-                                <div className="pp-form-grid" style={{ marginTop: '15px' }}>
-                                    <div className="pp-form-group">
-                                        <label>LIFT AVAILABLE <span style={{ color: '#ef4444' }}>*</span></label>
-                                        <select
-                                            name="liftAvailable"
-                                            value={apartmentDetails.liftAvailable}
-                                            onChange={handleInputChange}
-                                            className="pp-form-select"
-                                        >
-                                            <option value="Yes">Yes</option>
-                                            <option value="No">No</option>
-                                        </select>
-                                    </div>
-                                    <div className="pp-form-group">
-                                        <label>PARKING AVAILABLE <span style={{ color: '#ef4444' }}>*</span></label>
-                                        <select
-                                            name="parkingAvailable"
-                                            value={apartmentDetails.parkingAvailable}
-                                            onChange={handleInputChange}
-                                            className="pp-form-select"
-                                        >
-                                            <option value="Yes">Yes</option>
-                                            <option value="No">No</option>
-                                        </select>
-                                    </div>
-                                </div>
-                            )}
-
-                            {propertyType === 'PGs' && (
-                                <div className="pp-form-grid" style={{ marginTop: '15px' }}>
-                                    <div className="pp-form-group">
-                                        <label>PG TYPE <span style={{ color: '#ef4444' }}>*</span></label>
-                                        <select
-                                            name="pgType"
-                                            value={pgDetails.pgType}
-                                            onChange={handleInputChange}
-                                            className={`pp-form-select ${errorFields.includes('pgType') ? 'error' : ''}`}
-                                        >
-                                            <option value="">Select PG Type</option>
-                                            <option value="Boys PG">Boys PG</option>
-                                            <option value="Girls PG">Girls PG</option>
-                                            <option value="Co-Living">Co-Living</option>
-                                        </select>
-                                    </div>
-                                    <div className="pp-form-group">
-                                        <label>AC AVAILABLE <span style={{ color: '#ef4444' }}>*</span></label>
-                                        <select
-                                            name="isProvidingAC"
-                                            value={pgDetails.isProvidingAC}
-                                            onChange={handleInputChange}
-                                            className={`pp-form-select ${errorFields.includes('isProvidingAC') ? 'error' : ''}`}
-                                        >
-                                            <option value="">Select AC Status</option>
-                                            <option value="Yes">Yes</option>
-                                            <option value="No">No</option>
-                                        </select>
-                                    </div>
-                                </div>
-                            )}
-                        </div>
-                    )}
-
-                    {registrationStep === 2 && (
-                        <div style={{ animation: 'ppFadeIn 0.4s ease' }}>
-                            <div className="pp-modal-section-title">
-                                <IoLocateOutline size={16} />
-                                Set Property Location
-                            </div>
-                            <div className="pp-form-grid">
-                                <div className="pp-form-group">
-                                    <label>PIN CODE <span style={{ color: '#ef4444' }}>*</span></label>
-                                    <input
-                                        type="text"
-                                        name="pincode"
-                                        maxLength="6"
-                                        value={propertyType === 'Apartment' ? apartmentDetails.pincode : (propertyType === 'PGs' ? pgDetails.pincode : roomDetails.pincode)}
-                                        onChange={(e) => {
-                                            handleInputChange(e);
-                                            if (e.target.value.length === 6) {
-                                                handlePincodeLookup(e.target.value);
-                                            }
-                                        }}
-                                        className={`pp-form-input ${errorFields.includes('pincode') ? 'error' : ''}`}
-                                        placeholder="Enter PIN code"
-                                    />
-                                </div>
-                                <div className="pp-form-group">
-                                    <label>STATE & CITY <span style={{ color: '#ef4444' }}>*</span></label>
-                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
-                                        <input
-                                            type="text" name="state"
-                                            value={propertyType === 'Apartment' ? apartmentDetails.state : (propertyType === 'PGs' ? pgDetails.state : roomDetails.state)}
-                                            onChange={handleInputChange}
-                                            className={`pp-form-input ${errorFields.includes('state') ? 'error' : ''}`}
-                                            placeholder="State"
-                                        />
-                                        <input
-                                            type="text" name="city"
-                                            value={propertyType === 'Apartment' ? apartmentDetails.city : (propertyType === 'PGs' ? pgDetails.city : roomDetails.city)}
-                                            onChange={handleInputChange}
-                                            className={`pp-form-input ${errorFields.includes('city') ? 'error' : ''}`}
-                                            placeholder="City"
-                                        />
-                                    </div>
-                                </div>
-                            </div>
-                            <div className="pp-form-group" style={{ marginBottom: '20px' }}>
-                                <label>COLONY / AREA <span style={{ color: '#ef4444' }}>*</span></label>
-                                <input
-                                    type="text"
-                                    name="colonyArea"
-                                    value={propertyType === 'Apartment' ? apartmentDetails.colonyArea : (propertyType === 'PGs' ? pgDetails.colonyArea : roomDetails.colonyArea)}
-                                    onChange={handleInputChange}
-                                    className={`pp-form-input ${errorFields.includes('colonyArea') ? 'error' : ''}`}
-                                    placeholder="e.g. BTR Colony / Madhapur"
-                                />
-                            </div>
-                            <div className="pp-form-group" style={{ marginBottom: '20px' }}>
-                                <label>GOOGLE MAPS URL / SEARCH <span style={{ color: '#ef4444' }}>*</span></label>
-                                <div style={{ display: 'flex', gap: '10px' }}>
-                                    <input
-                                        type="text" name="googleMapsLink"
-                                        value={propertyType === 'Apartment' ? apartmentDetails.googleMapsLink : (propertyType === 'PGs' ? pgDetails.googleMapsLink : roomDetails.googleMapsLink)}
-                                        onChange={handleInputChange}
-                                        className="pp-form-input" placeholder="Paste maps link..."
-                                        style={{ flex: 1 }}
-                                    />
-                                    <button type="button" onClick={handleCurrentLocation} className="pp-btn-outline" style={{ width: 'auto' }}>
-                                        <IoLocateOutline size={18} className={isSearchingLocation ? 'pp-spin' : ''} />
-                                    </button>
-                                </div>
-                            </div>
-                            <div style={{ height: '200px', borderRadius: '14px', overflow: 'hidden', background: '#f1f5f9' }}>
-                                <MapContainer center={mapCenter} zoom={13} style={{ height: '100%', width: '100%' }}>
-                                    <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-                                    <LocationMarker position={markerPosition} onPositionChange={(pos) => {
-                                        setMarkerPosition([pos.lat, pos.lng]);
-                                        const link = `https://www.google.com/maps?q=${pos.lat},${pos.lng}`;
-                                        handleInputChange({ target: { name: 'googleMapsLink', value: link } });
-                                    }} />
-                                    <RecenterMap center={mapCenter} />
-                                </MapContainer>
-                            </div>
-                        </div>
-                    )}
-
-                    {registrationStep === 3 && (
-                        <div style={{ animation: 'ppFadeIn 0.4s ease', textAlign: 'center', padding: '20px 0' }}>
-                            <div style={{ width: '80px', height: '80px', background: 'rgba(26,167,156,0.1)', color: '#1aa79c', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 24px' }}>
-                                <IoCheckmarkCircle size={48} />
-                            </div>
-                            <h4 style={{ fontSize: '20px', fontWeight: '700', margin: '0 0 12px 0' }}>All Set!</h4>
-                            <p style={{ color: '#64748b', fontSize: '15px' }}>
-                                Your property details have been captured. Please confirm to submit your registration for approval.
-                            </p>
-                        </div>
-                    )}
-
-                    {registrationStep === 4 && (
-                        <div style={{ animation: 'ppFadeIn 0.4s ease', textAlign: 'center', padding: '40px 0' }}>
-                            <div style={{ width: '100px', height: '100px', background: '#ecfdf5', color: '#10b981', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 24px' }}>
-                                <IoRocketOutline size={50} />
-                            </div>
-                            <h4 style={{ fontSize: '24px', fontWeight: '800', margin: '0 0 12px 0' }}>Registration Sent!</h4>
-                            <p style={{ color: '#64748b', fontSize: '16px' }}>
-                                Your registration is being reviewed by our admin.
-                            </p>
-                        </div>
-                    )}
-                </div>
-
-                <div className="pp-modal-footer" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
-                    {errorFields.length > 0 && (
-                        <div style={{ color: '#ef4444', fontSize: '13px', marginRight: 'auto', fontWeight: '600' }}>
-                            Please fill all remaining required fields.
-                        </div>
-                    )}
-                    {registrationStep < 4 && (
-                        <button className="pp-secondary-btn" onClick={() => registrationStep === 1 ? onClose() : setRegistrationStep(s => s - 1)}>
-                            {registrationStep === 1 ? 'Cancel' : 'Back'}
-                        </button>
-                    )}
-                    {registrationStep < 3 ? (
-                        <button className="pp-primary-btn" onClick={handleStepContinue}>Continue</button>
-                    ) : (
-                        registrationStep === 3 && <button className="pp-primary-btn" onClick={handleSubmit}>Submit</button>
-                    )}
-                    {registrationStep === 4 && <button className="pp-primary-btn" onClick={onClose}>Close</button>}
-                </div>
-            </div>
-        </div>
+            )}
+        </AnimatePresence>
     );
 };
 
