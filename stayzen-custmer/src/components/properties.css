@@ -1,26 +1,23 @@
 /* Properties Page Styles - properties.css */
 :root {
     --pp-primary: #1aa79c;
-    --pp-primary-light: rgba(26, 167, 156, 0.1);
+    --pp-primary-light: rgba(26, 167, 156, 0.08);
     --pp-primary-hover: #148f85;
     --pp-bg-light: #f8fafc;
     --pp-border: #e2e8f0;
-    --pp-text-main: #0f172a;
+    --pp-text-main: #1e293b;
     --pp-text-sec: #64748b;
-    --pp-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
-    --pp-shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-    --pp-shadow-lg: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
-    --pp-glass: rgba(255, 255, 255, 0.8);
+    --pp-shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.02);
+    --pp-shadow-md: 0 10px 15px -3px rgba(0, 0, 0, 0.04), 0 4px 6px -2px rgba(0, 0, 0, 0.02);
+    --pp-shadow-lg: 0 20px 25px -5px rgba(0, 0, 0, 0.05), 0 10px 10px -5px rgba(0, 0, 0, 0.02);
+    --pp-glass: rgba(255, 255, 255, 0.9);
 }
 
 
 .pp-container {
-    position: absolute;
-    inset: 0;
     padding: 32px 40px;
     display: flex;
     flex-direction: column;
-    overflow: hidden;
     animation: hqFadeIn 0.5s ease-out;
 }
 
@@ -35,12 +32,13 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 0.75rem;
-    gap: 12px;
+    margin-bottom: 1rem;
+    gap: 16px;
     background: white;
-    padding: 1rem 1.5rem;
-    border-radius: 12px;
+    padding: 1.25rem;
+    border-radius: 16px;
     box-shadow: var(--pp-shadow-sm);
+    border: 1px solid var(--pp-border);
 }
 
 .pp-search-wrapper {
@@ -105,67 +103,66 @@
 }
 
 .pp-register-btn {
-    height: 38px;
-    padding: 0 20px;
-    background: var(--pp-primary);
+    height: 42px;
+    padding: 0 24px;
+    background: linear-gradient(135deg, var(--pp-primary) 0%, #179188 100%);
     color: white;
     border: none;
-    border-radius: 10px;
+    border-radius: 12px;
     font-weight: 700;
-    font-size: 13px;
-    letter-spacing: 0.3px;
+    font-size: 14px;
+    letter-spacing: 0.2px;
     cursor: pointer;
-    box-shadow: 0 4px 12px rgba(26, 167, 156, 0.2);
-    transition: all 0.2s ease;
+    box-shadow: 0 8px 16px rgba(26, 167, 156, 0.15);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 8px;
 }
 
 .pp-register-btn:hover {
-    background: var(--pp-primary-hover);
+    background: linear-gradient(135deg, #1cb8ac 0%, var(--pp-primary) 100%);
     transform: translateY(-2px);
-    box-shadow: 0 6px 16px rgba(26, 167, 156, 0.3);
+    box-shadow: 0 12px 20px rgba(26, 167, 156, 0.2);
 }
 
 .pp-register-btn:active {
-    transform: translateY(-1px);
-    box-shadow: 0 2px 8px rgba(26, 167, 156, 0.2);
-}
-
-.pp-register-btn:focus {
-    outline: none;
-    box-shadow: 0 0 0 3px rgba(26, 167, 156, 0.1), 0 4px 12px rgba(26, 167, 156, 0.2);
+    transform: translateY(0);
 }
 
 /* Tabs */
 .pp-tabs {
     display: flex;
-    gap: 8px;
-    margin-bottom: 0.75rem;
-    background: #e2e8f0;
-    padding: 3px;
-    border-radius: 10px;
+    gap: 6px;
+    margin-bottom: 1.25rem;
+    background: #f1f5f9;
+    padding: 4px;
+    border-radius: 14px;
     width: fit-content;
+    border: 1px solid var(--pp-border);
 }
 
 .pp-tab-btn {
     background: transparent;
     border: none;
-    padding: 6px 14px;
-    font-size: 0.8rem;
+    padding: 8px 18px;
+    font-size: 0.85rem;
     font-weight: 700;
     color: var(--pp-text-sec);
     cursor: pointer;
-    border-radius: 8px;
-    transition: all 0.2s;
+    border-radius: 10px;
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .pp-tab-btn.active {
     background: white;
     color: var(--pp-primary);
-    box-shadow: var(--pp-shadow-sm);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
 }
 
 .pp-tab-btn:not(.active):hover {
+    background: rgba(255, 255, 255, 0.5);
     color: var(--pp-text-main);
 }
 
@@ -193,9 +190,9 @@
 .pp-list-item {
     background: white;
     border: 1px solid var(--pp-border);
-    border-radius: 16px;
-    padding: 1.1rem 1.75rem;
-    transition: all 0.2s ease-in-out;
+    border-radius: 20px;
+    padding: 1.5rem 2rem;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     box-shadow: var(--pp-shadow-sm);
     position: relative;
     overflow: hidden;
@@ -259,19 +256,20 @@
 }
 
 .pp-meta-tag {
-    font-size: 0.75rem;
+    font-size: 10px;
     font-weight: 800;
-    color: #475569;
-    background: #f1f5f9;
-    padding: 6px 12px;
-    border-radius: 8px;
+    color: #64748b;
+    background: #f8fafc;
+    padding: 6px 14px;
+    border-radius: 100px;
     text-transform: uppercase;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.8px;
+    border: 1px solid #f1f5f9;
 }
 
 .pp-meta-tag strong {
-    color: var(--pp-text-main);
-    margin-left: 4px;
+    color: var(--pp-primary);
+    margin-left: 6px;
 }
 
 .pp-info-right {
@@ -317,34 +315,42 @@
 .pp-btn-outline {
     white-space: nowrap;
     width: auto;
-    padding: 8px 18px;
+    padding: 10px 20px;
     background: white;
     border: 1.5px solid var(--pp-border);
     color: var(--pp-text-main);
-    border-radius: 10px;
+    border-radius: 12px;
     font-weight: 700;
     font-size: 0.85rem;
     cursor: pointer;
     transition: all 0.2s;
+}
+
+.pp-btn-outline:hover {
+    border-color: var(--pp-primary);
+    color: var(--pp-primary);
+    background: var(--pp-primary-light);
 }
 
 .pp-btn-filled {
     white-space: nowrap;
     width: auto;
-    padding: 8px 18px;
-    background: var(--pp-primary);
+    padding: 10px 22px;
+    background: linear-gradient(135deg, var(--pp-primary) 0%, #148f85 100%);
     color: white;
     border: none;
-    border-radius: 10px;
+    border-radius: 12px;
     font-weight: 700;
     font-size: 0.85rem;
     cursor: pointer;
-    transition: all 0.2s;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 0 4px 12px rgba(26, 167, 156, 0.1);
 }
 
 .pp-btn-filled:hover:not(:disabled) {
-    background: var(--pp-primary-hover);
-    box-shadow: 0 4px 12px rgba(26, 167, 156, 0.2);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 15px rgba(26, 167, 156, 0.2);
+    filter: brightness(1.05);
 }
 
 .pp-btn-filled.disabled {
@@ -698,10 +704,12 @@ textarea.pp-form-input {
 
 @media (max-width: 768px) {
     .pp-container {
-        padding: 8px 4px;
-        margin: 0 -12px; /* Completely counteract global padding */
-        background: #f1f5f9;
-        min-height: calc(100vh - 120px);
+        padding: 12px;
+        margin: 0;
+        background: #f8fafc;
+        min-height: calc(100vh - 80px);
+        width: 100%;
+        box-sizing: border-box;
     }
 
     .pp-action-bar {
@@ -752,9 +760,9 @@ textarea.pp-form-input {
         width: 100%;
         overflow-x: auto;
         white-space: nowrap;
-        margin-bottom: 60px;
-        padding: 6px;
-        background: rgba(226, 232, 240, 0.8);
+        margin-bottom: 20px;
+        padding: 5px;
+        background: #edf2f7;
         border-radius: 12px;
         -webkit-overflow-scrolling: touch;
         scrollbar-width: none;
@@ -776,9 +784,10 @@ textarea.pp-form-input {
     }
 
     .pp-list-item {
-        padding: 24px;
-        border-radius: 20px;
-        margin-bottom: 12px;
+        padding: 16px;
+        border-radius: 16px;
+        margin-bottom: 16px;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
     }
 
     .pp-info-left h3 {
@@ -932,82 +941,201 @@ textarea.pp-form-input {
 }
 
 /* Extra Small Mobile Devices */
-@media (max-width: 480px) {
-    .pp-action-bar {
-        padding: 12px 14px;
-        gap: 10px;
+@media (max-width: 768px) {
+    .pp-container {
+        padding: 0 0 160px 0 !important;
+        height: auto !important;
+        min-height: 100vh;
     }
 
-    .pp-actions {
-        gap: 8px;
+    .pp-header {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        padding: 24px 20px !important;
+        margin: 12px 12px 16px !important;
+        background: white !important;
+        border-radius: 24px !important;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.02) !important;
+        width: calc(100% - 24px) !important;
+        box-sizing: border-box !important;
     }
 
-    .pp-filter-btn {
-        width: 38px;
-        height: 38px;
+    .pp-header-title {
+        flex: 1 !important;
+    }
+
+    .pp-header-title h2 {
+        font-size: 1.1rem !important;
+        margin: 0 !important;
+        color: #1e293b !important;
+    }
+
+    .pp-header-title p {
+        font-size: 0.7rem !important;
+        margin: 0 !important;
+        color: #64748b !important;
     }
 
     .pp-register-btn {
-        height: 40px;
-        padding: 0 16px;
-        font-size: 12px;
-        font-weight: 700;
-        letter-spacing: 0.2px;
-        border-radius: 9px;
+        width: auto !important;
+        padding: 10px 16px !important;
+        border-radius: 12px !important;
+        font-size: 12px !important;
+        gap: 6px !important;
+        margin: 0 !important;
+        background: #1aa79c !important;
+        color: white !important;
+        border: none !important;
+        display: flex !important;
+        align-items: center !important;
+        font-weight: 700 !important;
     }
 
-    .pp-container {
-        padding: 12px;
+    .pp-action-bar {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 12px !important;
+        padding: 20px 16px !important;
+        margin: 0 12px 16px !important;
+        background: white !important;
+        border: 1px solid #e2e8f0 !important;
+        border-radius: 20px !important;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.03) !important;
+        width: calc(100% - 24px) !important;
+        box-sizing: border-box !important;
     }
 
-    .pp-list-item {
-        padding: 16px;
-        border-radius: 12px;
+    .pp-search-wrapper {
+        width: 100% !important;
+        max-width: none !important;
+        margin: 0 !important;
     }
 
     .pp-search-input {
-        padding: 10px 14px 10px 36px;
-        font-size: 13px;
+        background: #f8fafc !important;
+        border: 1.5px solid #f1f5f9 !important;
+        height: 44px !important;
     }
 
-    .pp-modal-content {
-        max-height: 72vh;
-        border-radius: 14px;
-        margin-bottom: 100px;
+    .pp-tabs {
+        width: 100% !important;
+        background: #f1f5f9 !important;
+        padding: 4px !important;
+        border-radius: 12px !important;
+        display: flex !important;
+        margin: 0 !important;
+        border: none !important;
+        overflow-x: auto !important;
+        scrollbar-width: none !important;
+    }
+    
+    .pp-tabs::-webkit-scrollbar {
+        display: none;
     }
 
-    .pp-modal-overlay {
-        padding: 60px 0 120px 0;
+    .pp-tab-btn {
+        flex: 1 !important;
+        text-align: center !important;
+        padding: 8px 12px !important;
+        font-size: 12px !important;
+        border-radius: 8px !important;
+        border: none !important;
+        white-space: nowrap !important;
+        background: transparent !important;
+        color: #64748b !important;
     }
 
-    .pp-modal-header {
-        padding: 12px 14px;
+    .pp-tab-btn.active {
+        background: white !important;
+        color: #1aa79c !important;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.05) !important;
     }
 
-    .pp-modal-body {
-        padding: 12px 14px;
-        max-height: calc(88vh - 100px);
+    .pp-list-container {
+        padding: 0 12px !important;
     }
 
-    .pp-form-input,
-    .pp-form-select {
-        height: 34px;
-        padding: 0 8px;
-        font-size: 12px;
+    .pp-list-item {
+        background: white !important;
+        border: 1px solid #e2e8f0 !important;
+        border-radius: 24px !important;
+        margin-bottom: 20px !important;
+        padding: 24px 20px !important;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.03) !important;
+        position: relative !important;
     }
 
-    .pp-form-group label {
-        font-size: 11px;
+    .pp-delete-btn {
+        position: absolute !important;
+        top: 20px !important;
+        right: 20px !important;
+        width: 32px !important;
+        height: 32px !important;
+        background: #fff1f2 !important;
+        color: #ef4444 !important;
+        border: 1px solid #fee2e2 !important;
+        border-radius: 10px !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        z-index: 10 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        transition: all 0.2s ease !important;
     }
 
-    .pp-modal-section-title {
-        margin-top: 12px;
-        margin-bottom: 10px;
-        font-size: 8px;
+    .pp-delete-btn:hover {
+        background: #fee2e2 !important;
+        transform: scale(1.05);
     }
 
-    .pp-form-grid {
-        gap: 10px 12px;
+    .pp-info-right {
+        margin-top: 4px !important;
+        margin-bottom: 12px !important;
+    }
+
+    .pp-status-pill {
+        font-size: 10px !important;
+        padding: 4px 10px !important;
+    }
+
+    .pp-item-main {
+        flex-direction: column !important;
+        gap: 0 !important;
+    }
+
+    .pp-info-left h3 {
+        font-size: 1.1rem !important;
+        max-width: 80% !important;
+    }
+
+    .pp-info-right {
+        align-items: flex-start !important;
+        border: none !important;
+        padding: 0 !important;
+    }
+
+    .pp-card-actions {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: 12px !important;
+        margin-top: 12px !important;
+    }
+
+    .pp-card-actions button {
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 12px !important;
+        height: auto !important;
+    }
+
+    /* Make Publish and Residents buttons full width in the grid */
+    .pp-card-actions button:nth-child(3),
+    .pp-card-actions button:nth-child(4) {
+        grid-column: span 2 !important;
     }
 }
 

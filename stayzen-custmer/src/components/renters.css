@@ -12,12 +12,9 @@
 }
 
 .rn-container {
-    position: absolute;
-    inset: 0;
     padding: 32px 40px;
     display: flex;
     flex-direction: column;
-    overflow: hidden;
     animation: hqFadeIn 0.5s ease-out;
 }
 
@@ -673,28 +670,36 @@
 }
 
 @media (max-width: 768px) {
+    .rn-container {
+        padding: 0 0 160px 0;
+    }
+
     .rn-stats-grid {
-        grid-template-columns: repeat(3, 1fr);
-        gap: 0.5rem;
-        margin-bottom: 1.2rem;
+        grid-template-columns: 1fr;
+        gap: 8px;
+        margin-bottom: 16px;
         width: 100%;
+        padding: 0 12px;
+        box-sizing: border-box;
     }
 
     .rn-stat-card {
-        padding: 0.6rem 0.5rem;
-        border-radius: 10px;
+        padding: 12px 16px;
+        border-radius: 14px;
         flex-direction: row;
         align-items: center;
         text-align: left;
-        gap: 0.5rem;
+        gap: 12px;
+        background: white;
+        border: 1px solid #e2e8f0;
     }
 
     .rn-stat-icon {
-        width: 32px;
-        height: 32px;
-        font-size: 0.85rem;
+        width: 40px;
+        height: 40px;
+        font-size: 1rem;
         flex-shrink: 0;
-        border-radius: 8px;
+        border-radius: 12px;
     }
 
     .rn-stat-info {
@@ -705,19 +710,21 @@
     }
 
     .rn-stat-info span {
-        font-size: 0.5rem;
+        font-size: 10px;
         margin-bottom: 0px;
         font-weight: 700;
         text-transform: uppercase;
-        letter-spacing: 0.02em;
+        letter-spacing: 0.05em;
         line-height: 1;
+        color: #64748b;
     }
 
     .rn-stat-info h3 {
-        font-size: 0.85rem;
+        font-size: 18px;
         font-weight: 800;
         margin: 0;
         line-height: 1.1;
+        color: #0f172a;
     }
 
     .rn-form-grid {
@@ -725,70 +732,124 @@
     }
 
     .rn-actions-bar {
+        display: flex;
         flex-direction: column;
         align-items: stretch;
-        gap: 1rem;
-        padding: 1rem;
-        margin-bottom: 1.5rem;
+        gap: 12px;
+        padding: 20px 16px;
+        margin: 0 12px 16px;
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 20px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+    }
+
+    .rn-search-wrapper {
+        background: transparent;
+        padding: 0;
+        width: 100%;
+    }
+
+    .rn-search-input {
+        background: #f8fafc;
+        border: 1.5px solid #f1f5f9;
+        height: 44px;
+        width: 100%;
+        box-sizing: border-box;
     }
 
     .rn-filter-group {
         width: 100%;
+        background: #f1f5f9;
+        padding: 4px;
+        border-radius: 12px;
+        box-sizing: border-box;
     }
 
     .rn-filter-btn {
         flex: 1;
-        font-size: 0.75rem;
-        padding: 6px 8px;
-        font-weight: 600;
+        font-size: 13px;
+        padding: 10px 8px;
+        font-weight: 700;
     }
 
-    .rn-fab-with-text {
+    .rn-header {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        padding: 24px 20px;
+        margin: 12px 12px 16px;
+        background: white;
+        border-radius: 24px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.02);
+        width: calc(100% - 24px);
+        box-sizing: border-box;
+    }
+
+    .rn-header-title {
+        flex: 1;
+    }
+
+    .rn-header-title h2 {
+        font-size: 1.1rem !important;
+        margin: 0;
+    }
+
+    .rn-header-title p {
+        font-size: 0.7rem !important;
+        margin: 0;
+    }
+
+    .rn-header .mobile-primary-btn {
         display: flex !important;
         align-items: center;
         justify-content: center;
-        gap: 8px;
-        padding: 12px 18px;
+        gap: 6px;
+        padding: 10px 16px;
+        background: #1aa79c;
+        color: white;
         border-radius: 12px;
-        font-size: 13px;
         font-weight: 700;
-        width: auto;
-        height: auto;
-        position: fixed;
-        bottom: 90px;
-        right: 24px;
-        background: #1aa79c !important;
-        color: white !important;
+        font-size: 14px;
         border: none;
-        box-shadow: 0 4px 12px rgba(26, 167, 156, 0.3);
+        flex-shrink: 0;
+        margin-left: 12px;
+        box-shadow: 0 4px 10px rgba(26, 167, 156, 0.2);
     }
 
     .rn-property-name {
         text-align: right !important;
     }
 
-    /* Table Mobile Card Layout */
-    .rn-table thead {
-        display: none;
+    .rn-table-container {
+        border: none;
+        background: transparent;
+        box-shadow: none;
+        padding: 0 12px;
+        overflow: visible;
     }
 
     .rn-table tr {
         display: block;
         background: white;
         border: 1px solid #e2e8f0;
-        border-radius: 12px;
-        margin-bottom: 16px;
-        padding: 12px;
-        box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        border-radius: 20px;
+        margin-bottom: 20px;
+        padding: 20px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+        position: relative;
     }
 
     .rn-table td {
         display: flex;
         justify-content: space-between;
-        align-items: center;
-        padding: 8px 0;
-        border-bottom: 1px solid #f1f5f9;
+        align-items: center; /* Back to center for better alignment */
+        padding: 16px 0;
+        border-bottom: 1px solid #f8fafc;
         text-align: right;
+        min-height: 50px;
+        gap: 16px;
     }
 
     .rn-table td:last-child {
@@ -797,16 +858,17 @@
 
     .rn-table td::before {
         content: attr(data-label);
-        font-weight: 700;
-        color: #64748b;
-        font-size: 12px;
+        font-weight: 800;
+        font-size: 10px;
+        color: #94a3b8;
         text-transform: uppercase;
-        text-align: left;
+        letter-spacing: 0.1em;
+        flex-shrink: 0;
     }
 
     .rn-renter-profile {
-        width: 100%;
         justify-content: flex-end;
+        text-align: right;
     }
 
     .rn-property-info {
@@ -974,102 +1036,9 @@
         margin-bottom: 0.6rem;
     }
 
-    .rn-stat-card {
-        padding: 0.5rem 0.4rem;
-        gap: 0.4rem;
-        border-radius: 8px;
-        flex-direction: row;
-    }
 
-    .rn-stat-icon {
-        width: 28px;
-        height: 28px;
-        font-size: 0.75rem;
-        border-radius: 6px;
-    }
+/* End of responsive overrides */
 
-    .rn-stat-info span {
-        font-size: 0.45rem;
-        margin-bottom: 0px;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.02em;
-        line-height: 1;
-    }
-
-    .rn-stat-info h3 {
-        font-size: 0.75rem;
-        font-weight: 800;
-        margin: 0;
-        line-height: 1;
-    }
-
-    .rn-filter-btn {
-        font-size: 0.7rem;
-        padding: 5px 6px;
-    }
-
-    .payment-summary-grid {
-        grid-template-columns: repeat(2, 1fr);
-        gap: 0.8rem;
-        margin-bottom: 1rem;
-    }
-
-    .summary-card {
-        padding: 0.8rem;
-        border-radius: 10px;
-    }
-
-    .summary-label {
-        font-size: 0.6rem;
-    }
-
-    .summary-value {
-        font-size: 0.95rem;
-    }
-
-    .payment-balance-card {
-        flex-direction: row;
-        gap: 1rem;
-        padding: 0.8rem;
-        margin-bottom: 1rem;
-    }
-
-    .rn-form-grid {
-        grid-template-columns: 1fr;
-        gap: 0.8rem;
-    }
-
-    .rn-modal-content {
-        max-width: 95vw;
-    }
-
-    .rn-modal-header {
-        padding: 1.2rem 1.5rem;
-    }
-
-    .rn-modal-inner {
-        padding: 1.2rem 1.5rem;
-    }
-
-    .rn-modal-footer {
-        padding: 1rem 1.5rem;
-        flex-direction: row;
-        gap: 0.6rem;
-    }
-
-    .rn-secondary-btn,
-    .rn-save-btn {
-        width: auto;
-        padding: 0.7rem 1.2rem;
-        font-size: 0.85rem;
-    }
-
-    .rn-property-name {
-        text-align: right !important;
-        word-break: break-word;
-    }
-}
 
 /* Mobile FAB Styles */
 .mobile-fab {

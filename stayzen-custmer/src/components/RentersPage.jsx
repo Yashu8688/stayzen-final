@@ -286,16 +286,13 @@ export default function RentersPage({ userId }) {
                     <IoAddOutline size={20} />
                     Add Renter
                 </button>
+                <button className="mobile-primary-btn mobile-show" onClick={() => setIsAddModalOpen(true)}>
+                    <IoAddOutline size={18} />
+                    Add
+                </button>
             </div>
 
-            {/* Mobile FAB */}
-            <button
-                className="mobile-fab mobile-show rn-fab-with-text"
-                onClick={() => setIsAddModalOpen(true)}
-            >
-                <IoAddOutline size={20} />
-                <span>Add New Renter</span>
-            </button>
+
 
             {/* Stats Summary */}
             <div className="rn-stats-grid">

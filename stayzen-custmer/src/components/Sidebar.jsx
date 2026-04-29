@@ -9,7 +9,8 @@ import {
   Landmark,
   Home,
   ChevronRight,
-  LogOut
+  LogOut,
+  User
 } from 'lucide-react';
 import './sidebar.css';
 

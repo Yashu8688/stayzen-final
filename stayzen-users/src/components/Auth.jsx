@@ -109,6 +109,12 @@ const Auth = () => {
                         createdAt: new Date().toISOString(),
                         role: 'user'
                     });
+
+                    // Meta Pixel Tracking
+                    if (window.fbq) {
+                        window.fbq('track', 'CompleteRegistration', { content_name: 'User' });
+                    }
+
                     // Track Lead if source is Meta
                     const adSource = sessionStorage.getItem('ad_source');
                     if (adSource === 'meta') {
@@ -165,6 +171,11 @@ const Auth = () => {
                     const globalMarketingRef = doc(db, "analytics", "marketing_stats");
                     await setDoc(globalMarketingRef, { totalMetaLeads: increment(1) }, { merge: true });
                 }
+
+                // Meta Pixel Tracking for Google Sign-In
+                if (window.fbq) {
+                    window.fbq('track', 'CompleteRegistration', { content_name: 'User' });
+                }
             }
         } catch (err) {
             setError(err.message.replace('Firebase:', '').trim());
@@ -192,7 +203,7 @@ const Auth = () => {
                 <div className="auth-header-section">
                     <div className="premium-logo">
                         <div className="brand-orb">S</div>
-                        <span className="logo-text">Stay<span>Zen</span></span>
+                        <span className="logo-text">tay<span>Zen</span></span>
                     </div>
                 </div>
 

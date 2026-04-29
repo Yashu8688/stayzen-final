@@ -19,7 +19,10 @@ const Blogs = () => {
         content: '',       // kept for backward compat
         imageFile: null,
         imageUrl: '',
-        sections: [emptySection()]
+        sections: [emptySection()],
+        metaTitle: '',
+        metaDescription: '',
+        metaKeywords: ''
     });
 
     useEffect(() => {
@@ -70,7 +73,10 @@ const Blogs = () => {
             imageFile: null,
             sections: blog.sections?.length
                 ? blog.sections.map(s => ({ ...s, sideImageFile: null }))
-                : [emptySection()]
+                : [emptySection()],
+            metaTitle: blog.metaTitle || '',
+            metaDescription: blog.metaDescription || '',
+            metaKeywords: blog.metaKeywords || ''
         });
         setEditingId(blog.id);
         setIsEditing(true);
@@ -113,6 +119,9 @@ const Blogs = () => {
                 content: newBlog.content,        // legacy field
                 imageUrl: finalImageUrl,
                 sections: processedSections,
+                metaTitle: newBlog.metaTitle,
+                metaDescription: newBlog.metaDescription,
+                metaKeywords: newBlog.metaKeywords,
                 updatedAt: new Date().toISOString()
             };
 
@@ -123,7 +132,7 @@ const Blogs = () => {
                 await addDoc(collection(db, 'blogs'), { ...payload, createdAt: new Date().toISOString(), status: 'published' });
             }
 
-            setNewBlog({ title: '', content: '', imageFile: null, imageUrl: '', sections: [emptySection()] });
+            setNewBlog({ title: '', content: '', imageFile: null, imageUrl: '', sections: [emptySection()], metaTitle: '', metaDescription: '', metaKeywords: '' });
             setShowForm(false); setIsEditing(false); setEditingId(null);
         } catch (err) {
             console.error(err);
@@ -149,7 +158,7 @@ const Blogs = () => {
                     className={`add-blog-btn ${showForm ? 'cancel' : ''}`}
                     onClick={() => {
                         setShowForm(!showForm);
-                        if (showForm) { setIsEditing(false); setEditingId(null); setNewBlog({ title: '', content: '', imageFile: null, imageUrl: '', sections: [emptySection()] }); }
+                        if (showForm) { setIsEditing(false); setEditingId(null); setNewBlog({ title: '', content: '', imageFile: null, imageUrl: '', sections: [emptySection()], metaTitle: '', metaDescription: '', metaKeywords: '' }); }
                     }}
                     disabled={uploading}
                 >
@@ -172,6 +181,37 @@ const Blogs = () => {
                                 required
                             />
                         </div>
+                        
+                        {/* SEO Section */}
+                        <div className="form-section-divider">SEO Optimization</div>
+                        <div className="seo-form-grid">
+                            <div className="form-group">
+                                <label>Meta Title (Browser Tab Title)</label>
+                                <input
+                                    placeholder="Enter SEO title..."
+                                    value={newBlog.metaTitle}
+                                    onChange={e => setNewBlog({ ...newBlog, metaTitle: e.target.value })}
+                                />
+                            </div>
+                            <div className="form-group">
+                                <label>Meta Description</label>
+                                <textarea
+                                    placeholder="Short summary for search results..."
+                                    value={newBlog.metaDescription}
+                                    onChange={e => setNewBlog({ ...newBlog, metaDescription: e.target.value })}
+                                    rows={2}
+                                />
+                            </div>
+                            <div className="form-group">
+                                <label>Keywords (Comma separated)</label>
+                                <input
+                                    placeholder="pg, bangalore, shared living, stayzen..."
+                                    value={newBlog.metaKeywords}
+                                    onChange={e => setNewBlog({ ...newBlog, metaKeywords: e.target.value })}
+                                />
+                            </div>
+                        </div>
+                        <div className="form-section-divider">Article Content</div>
 
                         {/* Cover Image */}
                         <div className="form-group">

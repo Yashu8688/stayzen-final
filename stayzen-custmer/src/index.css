@@ -223,8 +223,7 @@ button:active {
 
 @media (max-width: 768px) {
     .ly-content-area {
-        padding: 16px 12px 100px !important;
-        /* Bottom padding for mobile nav */
+        padding: 0 !important;
     }
 
     /* Hide desktop-only elements */

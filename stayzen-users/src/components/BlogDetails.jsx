@@ -38,6 +38,41 @@ const BlogDetails = () => {
     fetchBlog();
   }, [slug]);
 
+  // SEO Update
+  useEffect(() => {
+    if (blog) {
+      // Set Document Title
+      document.title = blog.metaTitle || `${blog.title} | StayZen Blog`;
+      
+      // Set Description
+      const metaDesc = document.querySelector('meta[name="description"]');
+      if (metaDesc) {
+        metaDesc.setAttribute('content', blog.metaDescription || (blog.sections?.[0]?.passage?.substring(0, 160) || "StayZen Blog Insights"));
+      } else {
+        const newMeta = document.createElement('meta');
+        newMeta.name = "description";
+        newMeta.content = blog.metaDescription || (blog.sections?.[0]?.passage?.substring(0, 160) || "StayZen Blog Insights");
+        document.head.appendChild(newMeta);
+      }
+
+      // Set Keywords
+      const metaKeywords = document.querySelector('meta[name="keywords"]');
+      if (metaKeywords) {
+        metaKeywords.setAttribute('content', blog.metaKeywords || "pg, accommodation, stayzen, rental");
+      } else {
+        const newMeta = document.createElement('meta');
+        newMeta.name = "keywords";
+        newMeta.content = blog.metaKeywords || "pg, accommodation, stayzen, rental";
+        document.head.appendChild(newMeta);
+      }
+    }
+    
+    // Cleanup on unmount
+    return () => {
+      document.title = "StayZen | Modern PG Solutions";
+    };
+  }, [blog]);
+
   if (loading) {
     return (
       <div className="blog-details-loading">
@@ -56,12 +91,7 @@ const BlogDetails = () => {
     );
   }
 
-  // Calculate read time
-  const totalText = [
-    blog.title,
-    ...(blog.sections || []).map(s => `${s.subHeading} ${s.passage}`)
-  ].join(' ');
-  const readTime = Math.max(1, Math.ceil(totalText.split(' ').length / 200));
+  // const readTime = Math.max(1, Math.ceil(totalText.split(' ').length / 200)); // Removed as requested
 
   return (
     <div className="blog-details-view">
@@ -86,7 +116,6 @@ const BlogDetails = () => {
             transition={{ delay: 0.3 }}
           >
             <span><Calendar size={14} /> {new Date(blog.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
-            <span><Clock size={14} /> {readTime} min read</span>
           </motion.div>
           <motion.h1
             initial={{ opacity: 0, y: 30 }}
@@ -95,18 +124,7 @@ const BlogDetails = () => {
           >
             {blog.title}
           </motion.h1>
-          <motion.div
-            className="hero-author"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.7 }}
-          >
-            <img src={`https://api.dicebear.com/7.x/avataaars/svg?seed=StayZen`} alt="Author" />
-            <div className="author-info">
-              <strong>Admin @ StayZen</strong>
-              <span>Editor, City Insights</span>
-            </div>
-          </motion.div>
+
         </div>
       </header>
 

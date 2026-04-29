@@ -113,6 +113,11 @@ export default function Auth({ onLogin }) {
           createdAt: new Date().toISOString()
         });
 
+        // Meta Pixel Tracking
+        if (window.fbq) {
+          window.fbq('track', 'CompleteRegistration', { content_name: 'Vendor' });
+        }
+
         await signOut(auth);
         setAuthError("✅ Account Created! Log in with your email.");
         setTimeout(() => {
@@ -154,6 +159,12 @@ export default function Auth({ onLogin }) {
       const result = await signInWithPopup(auth, provider);
       // Logic is now safely handled in dataService.js to avoid reference errors
       await getOrCreateManagerProfile(result.user);
+
+      // Meta Pixel Tracking for Google Sign-In
+      if (window.fbq) {
+        window.fbq('track', 'CompleteRegistration', { content_name: 'Vendor' });
+      }
+
       onLogin && onLogin();
     } catch (err) {
       console.error("[Google Auth Error]", err);

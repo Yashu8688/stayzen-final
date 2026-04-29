@@ -50,11 +50,12 @@ const Blogs = () => {
               <div className="card-content-box">
                 <div className="card-meta-row">
                   <span><Calendar size={14} /> {new Date(blog.createdAt).toLocaleDateString()}</span>
-                  <span><Clock size={14} /> 5 min read</span>
                 </div>
                 
                 <h3>{blog.title}</h3>
-                <p className="card-para">{blog.content}</p>
+                <p className="card-para">
+                  {blog.content || (blog.sections?.[0]?.passage?.substring(0, 120) + '...') || "No description available."}
+                </p>
                 
                 <div className="card-footer-action">
                   Read Article <ArrowRight size={16} />

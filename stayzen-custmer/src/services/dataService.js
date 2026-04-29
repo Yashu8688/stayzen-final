@@ -325,7 +325,9 @@ export const processRenterPayment = async (renter, newPaidTotal, newRentAmount, 
         await updateRenterPayment(renter.id, newPaidTotal, paymentType, newRentAmount);
 
         // 2. Sync with User's "Pending" Payment Record
-        if (difference > 0 && renter.userId) {
+        if (renter.userId) {
+            // If difference is negative, we "un-pay" (increase pending amount)
+            // If difference is positive, we "pay" (decrease pending amount)
             await markRentAsPaid(renter.userId, renter.property, difference, managerId);
         }
 
@@ -338,10 +340,10 @@ export const processRenterPayment = async (renter, newPaidTotal, newRentAmount, 
                 propertyName: renter.property,
                 property: renter.property,
                 unit: renter.unit || '',
-                amount: Math.abs(difference),
+                amount: difference, // Store as is (can be negative for corrections)
                 type: difference > 0 ? 'Rent' : 'Correction',
                 paymentMethod: paymentType,
-                description: difference > 0 ? `${paymentType} Payment Received` : 'Payment Corrected',
+                description: difference > 0 ? `${paymentType} Payment Received` : `Payment Corrected (Mistake Fix)`,
                 ownerId: managerId,
                 status: 'Completed',
                 statusText: 'Completed',
@@ -592,11 +594,12 @@ export const collectPayment = async (payment) => {
 
 export const markRentAsPaid = async (userId, propertyName, amountPaid = 0, ownerId = null) => {
     try {
-        // Query for all pending rent payments for this user/owner
+        console.log(`🔄 Syncing rent payment for User: ${userId}, Amount: ${amountPaid}`);
+        
+        // Query for all rent payments for this user
         let q = query(
             collection(db, PAYMENTS_COLLECTION),
             where("userId", "==", userId),
-            where("status", "==", "Pending"),
             where("type", "==", "Rent")
         );
 
@@ -605,40 +608,68 @@ export const markRentAsPaid = async (userId, propertyName, amountPaid = 0, owner
         }
 
         const querySnapshot = await getDocs(q);
+        
+        // Find the best matching record based on property name
+        let matchingDocs = querySnapshot.docs.filter(doc => {
+            const pData = doc.data();
+            const pName = (pData.propertyName || pData.property || '').toLowerCase();
+            return pName === (propertyName || '').toLowerCase();
+        });
 
-        if (!querySnapshot.empty) {
-            // Find the best matching record based on property name (case-insensitive)
-            let paymentDoc = querySnapshot.docs.find(doc => {
-                const pData = doc.data();
-                const pName = (pData.propertyName || pData.property || '').toLowerCase();
-                return pName === (propertyName || '').toLowerCase();
-            });
+        // Try to find a PENDING record first
+        let paymentDoc = matchingDocs.find(d => d.data().status === 'Pending');
+        
+        // If no Pending, try to find a COMPLETED one to adjust (if amountPaid is negative)
+        if (!paymentDoc && amountPaid < 0) {
+            paymentDoc = matchingDocs[0]; // Take the latest one
+        }
 
-            // Fallback to first pending rent if no property name matches exactly
-            if (!paymentDoc) {
-                paymentDoc = querySnapshot.docs[0];
-            }
+        if (paymentDoc) {
+            const pData = paymentDoc.data();
+            const currentAmount = Number(pData.amount || 0);
 
-            if (paymentDoc) {
-                const pData = paymentDoc.data();
-                const currentAmount = Number(pData.amount || 0);
-
-                // If it's a full payment or amountPaid covers the balance
-                if (amountPaid === 0 || amountPaid >= currentAmount) {
+            if (amountPaid > 0) {
+                // Paying: Decrease pending amount
+                if (amountPaid >= currentAmount) {
                     await updateDoc(doc(db, PAYMENTS_COLLECTION, paymentDoc.id), {
+                        amount: 0,
                         status: 'Completed',
                         updatedAt: new Date().toISOString()
                     });
                 } else {
-                    // Partial payment: subtract from current pending amount
                     await updateDoc(doc(db, PAYMENTS_COLLECTION, paymentDoc.id), {
                         amount: currentAmount - amountPaid,
                         updatedAt: new Date().toISOString()
                     });
                 }
-                return true;
+            } else if (amountPaid < 0) {
+                // Correcting (Negative): Increase pending amount
+                const correctionAmount = Math.abs(amountPaid);
+                await updateDoc(doc(db, PAYMENTS_COLLECTION, paymentDoc.id), {
+                    amount: currentAmount + correctionAmount,
+                    status: 'Pending', // Re-open if it was completed
+                    updatedAt: new Date().toISOString()
+                });
             }
+            return true;
         }
+
+        // If no record found and it's a negative correction, we might need a new pending record
+        if (amountPaid < 0) {
+            await addDoc(collection(db, PAYMENTS_COLLECTION), {
+                userId,
+                propertyName,
+                property: propertyName,
+                amount: Math.abs(amountPaid),
+                status: 'Pending',
+                type: 'Rent',
+                ownerId,
+                createdAt: new Date().toISOString(),
+                description: 'Adjusted Debt (Correction)'
+            });
+            return true;
+        }
+
         return false;
     } catch (error) {
         console.error("Error marking rent as paid: ", error);

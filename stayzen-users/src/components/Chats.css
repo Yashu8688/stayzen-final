@@ -144,12 +144,11 @@
     position: absolute;
     top: -2px;
     right: -2px;
-    width: 14px;
-    height: 14px;
-    background: #ef4444; /* Alert Red */
+    width: 12px;
+    height: 12px;
+    background: #22c55e;
     border: 2px solid #fff;
     border-radius: 50%;
-    box-shadow: 0 0 8px rgba(239, 68, 68, 0.4);
 }
 
 .chat-info-bottom {
@@ -160,18 +159,23 @@
 }
 
 .unread-badge {
-    background: #ef4444;
+    background: #22c55e; /* WhatsApp Green */
     color: #fff;
-    font-size: 10px;
-    font-weight: 800;
-    min-width: 18px;
-    height: 18px;
-    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 700;
+    min-width: 20px;
+    height: 20px;
+    border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 0 5px;
-    box-shadow: 0 4px 10px rgba(239, 68, 68, 0.3);
+    padding: 0;
+    box-shadow: 0 2px 8px rgba(34, 197, 94, 0.2);
+}
+
+.chat-item.has-unread .chat-time {
+    color: #22c55e;
+    font-weight: 700;
 }
 
 .chat-item.has-unread .participant-name {

@@ -268,16 +268,21 @@
     }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 768px) {
+    .bank-page-container {
+        padding: 12px 12px 120px 12px;
+    }
+
     .bank-form-row {
         grid-template-columns: 1fr;
     }
 
     .bank-hero-section {
-        padding: 24px;
+        border-radius: 12px;
+        padding: 16px;
     }
 
     .bank-hero-title {
-        font-size: 24px;
+        font-size: 18px;
     }
 }

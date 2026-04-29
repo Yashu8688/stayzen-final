@@ -9,7 +9,8 @@ import {
     ChevronDown,
     X,
     Layout,
-    Home
+    Home,
+    Menu
 } from 'lucide-react';
 import './header.css';
 
@@ -67,7 +68,7 @@ export default function Header({ title, onLogout, user, setTab, toggleSidebar })
         <header className="hd-container">
             <div className="hd-left">
                 <button className="hd-menu-btn" onClick={toggleSidebar}>
-                    <Layout size={24} />
+                    <Menu size={24} />
                 </button>
                 <div className="hd-brand">
                     <img src="/logo.svg" alt="StayZen" className="hd-logo-img" />
@@ -162,7 +163,6 @@ export default function Header({ title, onLogout, user, setTab, toggleSidebar })
 
                     {isDropdownOpen && (
                         <div className="hd-dropdown card">
-                            <div className="hd-dropdown-divider"></div>
                             <button className="hd-dropdown-item logout" onClick={onLogout}>
                                 <LogOut size={18} />
                                 Sign Out

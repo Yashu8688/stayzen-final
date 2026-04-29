@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { IoSearchOutline, IoCheckmarkCircleOutline, IoCloseCircleOutline, IoEyeOutline, IoCalendarOutline } from 'react-icons/io5';
 import './bookings.css';
+import { db } from '../firebase';
+import { collection, addDoc } from 'firebase/firestore';
 import { subscribeToBookings, updateBookingStatus, addRenter, addPayment, sendNotification, getUserNotificationSettings } from '../services/dataService';
 
 export default function BookingsPage({ setActiveTab, userId }) {
@@ -98,8 +100,33 @@ export default function BookingsPage({ setActiveTab, userId }) {
                             targetId: booking.id
                         });
                     }
+
+                    // 📧 Send Email Notification to User
+                    if (booking.email) {
+                        await addDoc(collection(db, 'mail'), {
+                            to: booking.email,
+                            message: {
+                                subject: 'Residency Verified - Welcome to StayZen!',
+                                html: `
+                                    <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: auto; border: 1px solid #e2e8f0; border-radius: 12px; padding: 25px;">
+                                        <h2 style="color: #1aa79c; text-align: center;">🎉 Congratulations!</h2>
+                                        <p>Hello <strong>${booking.userName}</strong>,</p>
+                                        <p>Your residency for <strong>${booking.propertyName} (Unit: ${booking.unit})</strong> has been successfully verified/approved by the property manager.</p>
+                                        <div style="background: #f0fdf4; padding: 20px; border-radius: 10px; border-left: 4px solid #10b981; margin: 20px 0;">
+                                            <p style="margin: 0; color: #15803d; font-weight: 600;">Welcome Home!</p>
+                                            <p style="margin: 5px 0 0 0; font-size: 14px;">You can now log in to the StayZen app to manage your rent, maintenance requests, and stay details.</p>
+                                        </div>
+                                        <p><strong>Rent Cycle:</strong> Your monthly rent will be generated on the ${cycleDay}th of every month.</p>
+                                        <p>If you have any questions, feel free to contact your property manager through the app.</p>
+                                        <br>
+                                        <p style="text-align: center; color: #94a3b8; font-size: 12px;">Thank you for being part of the StayZen community.</p>
+                                    </div>
+                                `
+                            }
+                        });
+                    }
                 } catch (err) {
-                    console.error("Error sending notification:", err);
+                    console.error("Error sending notification/email:", err);
                 }
             }
 

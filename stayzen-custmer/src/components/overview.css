@@ -1,11 +1,9 @@
 .ov-container {
-    position: absolute;
-    inset: 0;
+    width: 100%;
     padding: 24px 40px;
     display: flex;
     flex-direction: column;
-    overflow: hidden;
-    background: #f8fafc;
+    background: transparent;
     animation: hqFadeIn 0.5s ease-out;
 }
 
@@ -162,8 +160,6 @@
     gap: 1.25rem;
     align-items: stretch;
     width: 100%;
-    flex: 1;
-    min-height: 0;
 }
 
 .ov-chart-card {
@@ -852,10 +848,31 @@
 }
 
 @media (max-width: 768px) {
+    .ov-container {
+        padding: 20px 16px 160px !important;
+        width: 100%;
+        height: auto !important;
+    }
+
     .ov-header-row {
         flex-direction: column;
-        align-items: flex-start;
+        align-items: stretch;
         gap: 16px;
+    }
+
+    .ov-welcome {
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 8px;
+    }
+
+    .ov-welcome-text {
+        align-items: center;
+    }
+
+    .ov-header-divider {
+        display: none;
     }
 
     .ov-report-btn {
@@ -865,6 +882,7 @@
 
     .ov-stats-grid {
         grid-template-columns: 1fr;
+        gap: 12px;
     }
 
     .ov-chart-card,
@@ -876,6 +894,7 @@
         overflow-x: auto;
         padding-bottom: 20px;
         height: 180px;
+        -webkit-overflow-scrolling: touch;
     }
 
     .ov-card-title h3 {
@@ -892,20 +911,20 @@
     }
 
     .ov-gauge {
-        width: 120px;
-        height: 120px;
+        width: 110px;
+        height: 110px;
     }
 
     .ov-gauge-percent {
-        font-size: 22px;
+        font-size: 20px;
     }
 
     .ov-split-item {
-        min-width: 120px;
+        min-width: 100%;
     }
 
     .ov-split-label {
-        font-size: 9px;
+        font-size: 10px;
     }
 }
 

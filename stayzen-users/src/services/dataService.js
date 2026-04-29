@@ -13,7 +13,8 @@ import {
     onSnapshot,
     limit,
     startAfter,
-    increment
+    increment,
+    writeBatch
 } from "firebase/firestore";
 import { db, auth } from "../firebase";
 
@@ -302,6 +303,51 @@ export const createBooking = async (bookingData) => {
                 ownerId: bookingData.ownerId || null,
                 commissionPercentage: bookingData.commissionPercentage || 10,
                 createdAt: new Date().toISOString()
+            });
+
+            // 📧 Send Confirmation Emails
+            const userEmail = bookingData.email || auth.currentUser?.email;
+            
+            // 1. To User
+            if (userEmail) {
+                await addDoc(collection(db, 'mail'), {
+                    to: userEmail,
+                    message: {
+                        subject: `Advance Payment Confirmed: ${bookingData.propertyName}`,
+                        html: `
+                            <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: auto; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px;">
+                                <h2 style="color: #1aa79c; border-bottom: 2px solid #1aa79c; padding-bottom: 10px;">Payment Successful!</h2>
+                                <p>Hello <strong>${bookingData.userName}</strong>,</p>
+                                <p>We've received your advance payment of <strong>₹${bookingData.advance}</strong> for <strong>${bookingData.propertyName}</strong>.</p>
+                                <p>Your booking is now being processed. The property manager will review it and confirm your residency shortly.</p>
+                                <div style="background: #f8fafc; padding: 15px; border-radius: 8px; margin: 20px 0;">
+                                    <p style="margin: 0;"><strong>Booking ID:</strong> ${docRef.id}</p>
+                                    <p style="margin: 5px 0 0 0;"><strong>Property:</strong> ${bookingData.propertyName}</p>
+                                </div>
+                                <p>Thank you for choosing StayZen!</p>
+                            </div>
+                        `
+                    }
+                });
+            }
+
+            // 2. To Vendor (Owner)
+            // Note: In a real scenario, we'd fetch the owner's email from their profile
+            // For now, we'll send to admin as well or use a generic alert
+            await addDoc(collection(db, 'mail'), {
+                to: 'stayzen.help@gmail.com', // Admin fallback
+                message: {
+                    subject: `New Advance Payment: ₹${bookingData.advance} from ${bookingData.userName}`,
+                    html: `
+                        <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+                            <h2 style="color: #1aa79c;">New Booking Alert</h2>
+                            <p>User <strong>${bookingData.userName}</strong> has just paid <strong>₹${bookingData.advance}</strong> advance for <strong>${bookingData.propertyName}</strong>.</p>
+                            <p>Please log in to your dashboard to review the guest profile and approve the residency.</p>
+                            <br>
+                            <p>Action Required: Review Booking #${docRef.id}</p>
+                        </div>
+                    `
+                }
             });
         }
 
@@ -852,6 +898,7 @@ export const createRoommateRequest = async (requestData) => {
     try {
         const docRef = await addDoc(collection(db, ROOMMATE_REQUESTS_COLLECTION), {
             ...requestData,
+            location: requestData.location || 'Not Specified',
             createdAt: new Date().toISOString()
         });
         return docRef.id;
@@ -955,7 +1002,9 @@ export const sendMessage = async (chatId, messageData) => {
             lastMessage: messageData.text,
             lastMessageAt: new Date().toISOString(),
             participants: messageData.participants,
-            [`unreadCounts.${otherParticipantId}`]: increment(1)
+            unreadCounts: {
+                [otherParticipantId]: increment(1)
+            }
         }, { merge: true });
     } catch (error) {
         console.error("Error sending message:", error);
@@ -1100,5 +1149,51 @@ export const triggerEmailProtocol = async (toEmail, subject, htmlBody) => {
     } catch (error) {
         console.error("Email Dispatch Interrupted:", error);
         return false;
+    }
+};
+
+/**
+ * NOTIFICATIONS SERVICE
+ */
+export const subscribeToUserNotifications = (userId, callback, maxLimit = 50) => {
+    const q = query(
+        collection(db, "notifications"),
+        where("targetId", "==", userId),
+        limit(maxLimit)
+    );
+    
+    return onSnapshot(q, (snapshot) => {
+        const notifications = snapshot.docs
+            .map(doc => ({ id: doc.id, ...doc.data() }))
+            .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+        callback(notifications);
+    });
+};
+
+export const markNotificationAsRead = async (notifId) => {
+    try {
+        await updateDoc(doc(db, "notifications", notifId), {
+            read: true
+        });
+    } catch (error) {
+        console.error("Error marking notification as read:", error);
+    }
+};
+
+export const markAllNotificationsRead = async (userId) => {
+    try {
+        const q = query(
+            collection(db, "notifications"),
+            where("targetId", "==", userId),
+            where("read", "==", false)
+        );
+        const snapshot = await getDocs(q);
+        const batch = writeBatch(db);
+        snapshot.docs.forEach(notifDoc => {
+            batch.update(notifDoc.ref, { read: true });
+        });
+        await batch.commit();
+    } catch (error) {
+        console.error("Error marking all read:", error);
     }
 };

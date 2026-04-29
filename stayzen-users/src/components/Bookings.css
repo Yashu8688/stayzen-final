@@ -379,6 +379,13 @@
 }
 
 @media (max-width: 640px) {
+    .intel-content-wrapper {
+        padding: 0 20px;
+    }
+    .intel-tabs-container {
+        margin-top: 25px;
+        margin-bottom: 20px;
+    }
     .intel-booking-grid { grid-template-columns: 1fr; }
 }
 

@@ -65,9 +65,11 @@ const Payments = () => {
 
     const parseAmount = (val) => {
         if (!val) return 0;
+        const isNegative = String(val).startsWith('-');
         const cleaned = String(val).replace(/[^0-9.]/g, '');
         const num = parseFloat(cleaned);
-        return isNaN(num) ? 0 : num;
+        if (isNaN(num)) return 0;
+        return isNegative ? -num : num;
     };
 
     const getMonthlyRent = () => {
@@ -362,24 +364,24 @@ const Payments = () => {
                             ) : filteredPayments.length > 0 ? (
                                 filteredPayments.map((p) => (
                                     <tr key={p.id}>
-                                        <td>
+                                        <td data-label="Details">
                                             <div className="tx-id-cell">
                                                 <div className="tx-icon"><CreditCard size={18} /></div>
-                                                <div>
+                                                <div className="tx-info-stack">
                                                     <p className="tx-id">#{p.razorpayPaymentId?.slice(-8).toUpperCase() || p.id.slice(-8).toUpperCase()}</p>
                                                     <p className="tx-method">{p.paymentMethod === 'Razorpay' ? 'Online' : (p.paymentMethod || 'Online')}</p>
                                                 </div>
                                             </div>
                                         </td>
-                                        <td><p className="tx-property">{p.propertyName || 'StayZen Property'}</p></td>
-                                        <td><p className="tx-date">{new Date(p.createdAt || p.date).toLocaleDateString('en-GB')}</p></td>
-                                        <td><p className="tx-amount">₹{parseAmount(p.amount).toLocaleString()}</p></td>
-                                        <td>
+                                        <td data-label="Property"><p className="tx-property">{p.propertyName || 'StayZen Property'}</p></td>
+                                        <td data-label="Date"><p className="tx-date">{new Date(p.createdAt || p.date).toLocaleDateString('en-GB')}</p></td>
+                                        <td data-label="Amount"><p className="tx-amount">₹{parseAmount(p.amount).toLocaleString()}</p></td>
+                                        <td data-label="Status">
                                             <div className={`status-cell-badge ${p.status?.toLowerCase() || 'success'}`}>
                                                 {p.status || 'COMPLETED'}
                                             </div>
                                         </td>
-                                        <td>
+                                        <td data-label="Action">
                                             {p.status === 'Pending' ? (
                                                 <button className={`pay-btn ${isPaying === p.id ? 'processing' : ''}`} onClick={() => handlePayRent(p)}>
                                                     {isPaying === p.id ? '...' : 'Pay Now'}

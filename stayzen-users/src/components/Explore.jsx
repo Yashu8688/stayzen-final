@@ -36,10 +36,11 @@ import { motion, AnimatePresence } from 'framer-motion';
 import PropertyModal from './PropertyModal';
 import PropertyCard from './shared/PropertyCard';
 import './Explore.css';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 
 const Explore = () => {
     const navigate = useNavigate();
+    const location = useLocation();
     const [properties, setProperties] = useState([]);
     const [userFavorites, setUserFavorites] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -111,7 +112,16 @@ const Explore = () => {
                     ((item.type || item.propertyType || '').toLowerCase().includes(activeCategory.toLowerCase()))) ||
                 (activeCategory === 'Rooms' && !isRoommatePost && item.propertyType === 'Room');
             
-            const matchesSearch = (item.name || item.propertyName || '').toLowerCase().includes(searchTerm.toLowerCase()) || (item.location || '').toLowerCase().includes(searchTerm.toLowerCase());
+            const name = (item.name || item.propertyName || '').toLowerCase();
+            const loc = (item.location || '').toLowerCase();
+            const city = (item.city || '').toLowerCase();
+            const area = (item.address?.area || '').toLowerCase();
+            const search = searchTerm.toLowerCase();
+            
+            const matchesSearch = name.includes(search) || 
+                                loc.includes(search) || 
+                                city.includes(search) || 
+                                area.includes(search);
 
             // Price Matching (Robust)
             let matchesPrice = true;
@@ -367,8 +377,8 @@ const Explore = () => {
 
     const categories = useMemo(() => [
         { name: 'All', icon: <Compass size={18} /> },
-        { name: 'Apartment', icon: <Building2 size={18} /> },
         { name: 'PG', icon: <Hotel size={18} /> },
+        { name: 'Apartment', icon: <Building2 size={18} /> },
         { name: 'Rooms', icon: <Home size={18} /> },
         { name: 'Roommate Matching', icon: <Users size={18} /> },
     ], []);
@@ -446,39 +456,47 @@ const Explore = () => {
                                 onChange={(e) => setSearchTerm(e.target.value)}
                             />
                         </div>
-                        <button className="mobile-filter-btn" onClick={() => setIsFilterOpen(true)}>
+                        <button className="mobile-filter-btn" onClick={() => setIsFilterOpen(true)} style={{ position: 'relative' }}>
                             <SlidersHorizontal size={20} />
+                            {Object.values(filterConfig).filter(v => v !== 'All' && v !== 200000 && (Array.isArray(v) ? v.length > 0 : v !== '')).length > 0 && (
+                                <span className="filter-active-dot"></span>
+                            )}
                         </button>
                     </div>
-                    <button className="mobile-search-action-btn" onClick={() => {/* Search trigger if needed */ }}>
-                        Search
-                    </button>
                 </div>
 
-                {/* Desktop Search Bar (Hidden on Mobile) */}
-                <div className="hq-search-bar glass-card desktop-only">
-                    <div className="search-sec">
-                        <Search size={18} className="icon" />
-                        <input
-                            type="text"
-                            placeholder="Where would you like to live?"
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                        />
-                    </div>
-                    <div className="divider"></div>
-                    <div className="filter-sec" onClick={() => setIsFilterOpen(true)}>
+
+            {/* Desktop Search Bar (Hidden on Mobile) */}
+            <div className="hq-search-bar glass-card desktop-only">
+                <div className="search-sec">
+                    <Search size={18} className="icon" />
+                    <input
+                        type="text"
+                        placeholder="Where would you like to live?"
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                    />
+                </div>
+                <div className="divider"></div>
+                <div className="filter-sec" onClick={() => setIsFilterOpen(true)}>
+                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <SlidersHorizontal size={18} className="icon" />
                         <span>Filter</span>
+                        {Object.values(filterConfig).filter(v => v !== 'All' && v !== 200000 && (Array.isArray(v) ? v.length > 0 : v !== '')).length > 0 && (
+                            <span className="filter-count-badge">
+                                {Object.values(filterConfig).filter(v => v !== 'All' && v !== 200000 && (Array.isArray(v) ? v.length > 0 : v !== '')).length}
+                            </span>
+                        )}
                     </div>
-                    <button
-                        className={`locate-btn ${isDistanceFilterActive ? 'active' : ''}`}
-                        onClick={handleLocate}
-                        disabled={isLocating}
-                    >
-                        <Navigation size={18} className={isLocating ? 'spin' : ''} />
-                    </button>
                 </div>
+                <button
+                    className={`locate-btn ${isDistanceFilterActive ? 'active' : ''}`}
+                    onClick={handleLocate}
+                    disabled={isLocating}
+                >
+                    <Navigation size={18} className={isLocating ? 'spin' : ''} />
+                </button>
+            </div>
 
                 {/* Categories inside Hero */}
                 <div className="hero-categories">

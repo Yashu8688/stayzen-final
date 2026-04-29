@@ -112,11 +112,16 @@
 }
 
 @media (max-width: 768px) {
+    .favorites-page {
+        padding: 24px 16px 100px;
+    }
+
     .simple-header-content h1 {
         font-size: 2.5rem !important;
     }
 
     .ex-grid-view {
         grid-template-columns: 1fr;
+        gap: 20px;
     }
 }

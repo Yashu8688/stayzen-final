@@ -4,11 +4,29 @@ import Sidebar from './components/Sidebar';
 import { auth, db, analytics } from './firebase';
 import { doc, setDoc, increment, collection } from "firebase/firestore";
 import { logEvent } from "firebase/analytics";
-import { updateUserPresence } from './services/dataService';
-import { Menu, Bell, Search, ChevronLeft, ChevronRight } from 'lucide-react';
+import { updateUserPresence, subscribeToUserChats, subscribeToUserNotifications } from './services/dataService';
+import { 
+  Menu, 
+  Bell, 
+  Search, 
+  ChevronLeft, 
+  ChevronRight, 
+  Home, 
+  LayoutDashboard, 
+  CalendarCheck, 
+  CreditCard, 
+  Heart, 
+  MessageSquare, 
+  Users, 
+  User, 
+  Settings as SettingsIcon, 
+  Info, 
+  HelpCircle,
+  LogOut,
+  Zap
+} from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import './App.css';
-import logoImg from './assets/logo.jpg';
 
 // Lazy Loaded Components
 const Dashboard = lazy(() => import('./components/Dashboard'));
@@ -51,11 +69,37 @@ const AppContent = ({ user, handleLogout }) => {
   const isPropertyPage = location.pathname.startsWith('/property/');
   const isChatPage = ['/chats', '/messages'].includes(location.pathname);
 
+  const [unreadMessages, setUnreadMessages] = useState(0);
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
+
   useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth <= 768);
     window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
+    
+    let unsubscribeChats = () => {};
+    let unsubscribeNotifs = () => {};
+
+    if (user) {
+      unsubscribeChats = subscribeToUserChats(user.uid, (data) => {
+        const total = data.reduce((acc, chat) => acc + (chat.unreadCounts?.[user.uid] || 0), 0);
+        setUnreadMessages(total);
+      });
+
+      unsubscribeNotifs = subscribeToUserNotifications(user.uid, (data) => {
+        const unread = data.filter(n => !n.read).length;
+        setUnreadNotifications(unread);
+      });
+    } else {
+      setUnreadMessages(0);
+      setUnreadNotifications(0);
+    }
+
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      unsubscribeChats();
+      unsubscribeNotifs();
+    };
+  }, [user]);
 
   const navItems = [
     { label: 'Explore', path: '/', icon: Search },
@@ -80,8 +124,8 @@ const AppContent = ({ user, handleLogout }) => {
               </button>
               
               <Link to="/" className="brand-logotype">
-                <img src={logoImg} className="header-logo-img" alt="StayZen" />
-                <span className="logo-text">Stay<span>Zen</span></span>
+                <img src="/logo.svg" className="header-logo-img" alt="StayZen" />
+                <span className="logo-text">tay<span>Zen</span></span>
               </Link>
             </div>
 
@@ -91,12 +135,14 @@ const AppContent = ({ user, handleLogout }) => {
               <NavLink to="/blogs" className={({ isActive }) => isActive ? 'active' : ''}>Blogs</NavLink>
               {user ? (
                 <>
-                  <NavLink to="/dashboard" className={({ isActive }) => isActive ? 'active' : ''}>Dashboard</NavLink>
                   <NavLink to="/bookings" className={({ isActive }) => isActive ? 'active' : ''}>Bookings</NavLink>
                   <NavLink to="/payments" className={({ isActive }) => isActive ? 'active' : ''}>Payments</NavLink>
                   <NavLink to="/favorites" className={({ isActive }) => isActive ? 'active' : ''}>Favorites</NavLink>
-                  <NavLink to="/messages" className={({ isActive }) => isActive ? 'active' : ''}>Messages</NavLink>
+                  <NavLink to="/messages" className={({ isActive }) => `msg-nav-link ${isActive ? 'active' : ''}`}>
+                    Messages {unreadMessages > 0 && <span className="nav-badge">{unreadMessages}</span>}
+                  </NavLink>
                   <NavLink to="/roommates" className={({ isActive }) => isActive ? 'active' : ''}>Roommates</NavLink>
+                  <NavLink to="/profile" className={({ isActive }) => isActive ? 'active' : ''}>Profile</NavLink>
                   <NavLink to="/help" className={({ isActive }) => isActive ? 'active' : ''}>Help Center</NavLink>
                 </>
               ) : (
@@ -122,7 +168,7 @@ const AppContent = ({ user, handleLogout }) => {
                 <div className="header-user-actions">
                   <Link to="/notifications" className="action-circle notification-bell">
                     <Bell size={18} />
-                    <span className="dot-badge"></span>
+                    {unreadNotifications > 0 && <span className="dot-badge">{unreadNotifications}</span>}
                   </Link>
                   
                   <div className="user-dropdown-trigger">
@@ -139,11 +185,9 @@ const AppContent = ({ user, handleLogout }) => {
                         <span>Verified Account</span>
                       </div>
                       <div className="dropdown-nav">
-                        <Link to="/profile">My Profile</Link>
                         <Link to="/favorites">Favorites</Link>
                         <Link to="/payments">Payments</Link>
                         <Link to="/help">Help Center</Link>
-                        <Link to="/settings">Settings</Link>
                       </div>
                       <div className="dropdown-divider"></div>
                       <button onClick={handleLogout} className="logout-btn">Sign Out</button>
@@ -215,30 +259,76 @@ const AppContent = ({ user, handleLogout }) => {
                 transition={{ type: 'tween', duration: 0.2, ease: 'easeOut' }}
               >
                 <div className="sidebar-header">
-                  <div className="logo-wrapper">
-                    <img src={logoImg} className="logo-img" alt="StayZen" />
+                  <div className="sidebar-brand-area">
+                    <Link to="/" className="side-brand-link" onClick={() => setIsMobileMenuOpen(false)}>
+                      <img src="/logo.svg" className="side-logo-img" alt="StayZen" />
+                      <span className="logo-text">tay<span>Zen</span></span>
+                    </Link>
                   </div>
-                  <span className="logo-text">Stay<span>Zen</span></span>
-                </div>
-                <nav className="sidebar-nav">
-                  <NavLink to="/" onClick={() => setIsMobileMenuOpen(false)}>Explore</NavLink>
-                  <NavLink to="/blogs" onClick={() => setIsMobileMenuOpen(false)}>Blogs</NavLink>
-                  {user ? (
-                    <>
-                      <NavLink to="/dashboard" onClick={() => setIsMobileMenuOpen(false)}>Dashboard</NavLink>
-                      <NavLink to="/bookings" onClick={() => setIsMobileMenuOpen(false)}>Bookings</NavLink>
-                      <NavLink to="/payments" onClick={() => setIsMobileMenuOpen(false)}>Payments</NavLink>
-                      <NavLink to="/favorites" onClick={() => setIsMobileMenuOpen(false)}>Favorites</NavLink>
-                      <NavLink to="/chats" onClick={() => setIsMobileMenuOpen(false)}>Messages</NavLink>
-                      <NavLink to="/roommates" onClick={() => setIsMobileMenuOpen(false)}>Roommate Matching</NavLink>
-                      <NavLink to="/profile" onClick={() => setIsMobileMenuOpen(false)}>My Profile</NavLink>
-                      <NavLink to="/settings" onClick={() => setIsMobileMenuOpen(false)}>Settings</NavLink>
-                    </>
-                  ) : (
-                    <NavLink to="/auth" onClick={() => setIsMobileMenuOpen(false)}>Sign In / Register</NavLink>
+                  
+                  {user && (
+                    <div className="side-user-card">
+                      <div className="side-avatar">
+                        <img 
+                          src={user.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.email}`} 
+                          alt={user.displayName} 
+                        />
+                      </div>
+                      <div className="side-user-info">
+                        <span className="side-user-name">{user.displayName || 'Guest User'}</span>
+                        <span className="side-user-status">Verified Account</span>
+                      </div>
+                    </div>
                   )}
-                  <NavLink to="/help" onClick={() => setIsMobileMenuOpen(false)}>Help Center</NavLink>
-                  <NavLink to="/about" onClick={() => setIsMobileMenuOpen(false)}>About Us</NavLink>
+                </div>
+
+                <nav className="sidebar-nav">
+                  <div className="nav-group-label">Core Protocols</div>
+                  <NavLink to="/" onClick={() => setIsMobileMenuOpen(false)}>
+                    <Home size={18} /> Explore
+                  </NavLink>
+                  <NavLink to="/blogs" onClick={() => setIsMobileMenuOpen(false)}>
+                    <Zap size={18} /> Blogs
+                  </NavLink>
+                  
+                  {user && (
+                    <>
+                      <div className="nav-group-label">Members Area</div>
+                      <NavLink to="/bookings" onClick={() => setIsMobileMenuOpen(false)}>
+                        <CalendarCheck size={18} /> My Bookings
+                      </NavLink>
+                      <NavLink to="/payments" onClick={() => setIsMobileMenuOpen(false)}>
+                        <CreditCard size={18} /> Payments
+                      </NavLink>
+                      <NavLink to="/favorites" onClick={() => setIsMobileMenuOpen(false)}>
+                        <Heart size={18} /> Favorites
+                      </NavLink>
+                      <NavLink to="/messages" onClick={() => setIsMobileMenuOpen(false)} className="side-msg-link">
+                        <MessageSquare size={18} /> Messages 
+                        {unreadMessages > 0 && <span className="side-badge">{unreadMessages}</span>}
+                      </NavLink>
+                      <NavLink to="/roommates" onClick={() => setIsMobileMenuOpen(false)}>
+                        <Users size={18} /> Roommates
+                      </NavLink>
+                      
+
+                    </>
+                  )}
+
+                  {!user && (
+                    <NavLink to="/auth" onClick={() => setIsMobileMenuOpen(false)}>
+                      <User size={18} /> Sign In / Register
+                    </NavLink>
+                  )}
+
+                  <div className="nav-group-label">Support & Info</div>
+                  <NavLink to="/help" onClick={() => setIsMobileMenuOpen(false)}>
+                    <HelpCircle size={18} /> Help Center
+                  </NavLink>
+                  <NavLink to="/about" onClick={() => setIsMobileMenuOpen(false)}>
+                    <Info size={18} /> About Us
+                  </NavLink>
+
                   <a
                     href="https://vendors.stayzen.in/"
                     className="mobile-enroll-link"
@@ -248,9 +338,12 @@ const AppContent = ({ user, handleLogout }) => {
                     Enroll Your Property
                   </a>
                 </nav>
+
                 {user && (
                   <div className="sidebar-footer">
-                    <button onClick={handleLogout} className="sidebar-logout">Sign Out</button>
+                    <button onClick={handleLogout} className="sidebar-logout">
+                      <LogOut size={18} /> Log Out Account
+                    </button>
                   </div>
                 )}
               </motion.div>

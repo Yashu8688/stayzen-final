@@ -506,12 +506,13 @@
 
 @media(max-width: 768px) {
     .payments-container {
-        padding: 24px 16px;
+        padding: 16px 14px;
     }
 
     .payments-header {
         flex-direction: column;
         align-items: flex-start;
+        gap: 12px;
     }
 
     .stats-grid {
@@ -531,26 +532,30 @@
     }
 
     .transactions-table tr {
-        margin-bottom: 20px;
+        margin-bottom: 24px;
         background: #fff;
         border-radius: 24px;
         border: 1px solid #f1f5f9;
-        padding: 16px;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.02);
+        padding: 20px;
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.04);
     }
 
     .transactions-table td {
         border: none !important;
-        padding: 8px 0 !important;
+        padding: 12px 0 !important;
         display: flex;
         justify-content: space-between;
         align-items: center;
-        text-align: right;
+        border-bottom: 1px solid #f8fafc !important;
+    }
+
+    .transactions-table td:last-child {
+        border-bottom: none !important;
+        margin-top: 10px;
     }
 
     .transactions-table td:before {
         content: attr(data-label);
-        float: left;
         font-weight: 800;
         font-size: 11px;
         color: #94a3b8;
@@ -559,13 +564,18 @@
     }
 
     .tx-id-cell {
-        flex-direction: row;
-        width: 100%;
-        justify-content: space-between;
+        justify-content: flex-end;
+        text-align: right;
     }
 
-    .tx-property {
-        font-size: 13px;
+    .tx-icon {
+        display: none; /* Hide icon in mobile cell for cleaner look, or move it */
+    }
+
+    .tx-info-stack {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
     }
 
     .transactions-table-wrap {
@@ -590,15 +600,29 @@
     }
 
     .transactions-badge {
-        position: relative;
-        top: 0;
-        left: 0;
-        margin-bottom: 16px;
+        margin-bottom: 20px;
         display: inline-flex;
+        transform: translateY(-5px);
     }
 
     .payments-content-card {
-        margin-top: 20px;
+        margin-top: 0;
+    }
+
+    .content-filters {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .tabs {
+        width: 100%;
+        overflow-x: auto;
+        padding: 6px;
+    }
+
+    .tab-btn {
+        flex: 1;
+        white-space: nowrap;
     }
 }
 

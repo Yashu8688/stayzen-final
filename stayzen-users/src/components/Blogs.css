@@ -219,15 +219,27 @@
 
 @media (max-width: 768px) {
   .blogs-root {
-    padding: 80px 20px 60px;
+    padding: 0px 8px 60px; /* Reduced top padding from 20px to 0 and side from 12 to 8 */
   }
   .blogs-hero-section h1 {
-    font-size: 40px;
+    font-size: 32px;
+    margin-top: 20px;
   }
   .blogs-main-grid {
     grid-template-columns: 1fr;
+    margin: 0;
+    gap: 12px;
+    padding: 4px;
+    width: 100%;
   }
   .card-img-wrap {
     height: 220px;
+  }
+  .premium-blog-card {
+    border-radius: 16px;
+    width: 100%;
+  }
+  .card-content-box {
+    padding: 16px;
   }
 }

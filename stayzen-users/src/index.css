@@ -126,10 +126,11 @@ textarea {
 }
 
 .gradient-glow {
-    background: linear-gradient(135deg, var(--primary), #003366);
+    background: linear-gradient(135deg, #10b981, #45A194);
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 0 10px rgba(16, 185, 129, 0.4));
 }
 
 /* Buttons */

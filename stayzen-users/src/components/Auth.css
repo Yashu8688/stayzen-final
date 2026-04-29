@@ -49,21 +49,20 @@
 .premium-logo {
     display: inline-flex;
     align-items: center;
-    gap: 12px;
+    gap: 0px;
 }
 
 .brand-orb {
     width: 44px;
     height: 44px;
-    background: linear-gradient(135deg, #10b981, #059669);
-    border-radius: 12px;
+    background: transparent;
     display: flex;
     align-items: center;
     justify-content: center;
-    color: white;
+    color: #10b981;
     font-weight: 900;
-    font-size: 24px;
-    box-shadow: 0 10px 20px rgba(16, 185, 129, 0.3);
+    font-size: 32px;
+    transform: translateY(-4px);
 }
 
 .logo-text {

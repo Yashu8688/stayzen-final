@@ -391,10 +391,10 @@ export default function RoommateMatching() {
             // Create requestData with strict fallbacks
             const requestData = {
                 bookingId: formData.bookingId || 'manual',
-                realName: formData.realName || '',
-                phoneNumber: formData.phoneNumber || '',
-                propertyName: finalPropName,
-                location: finalLocation,
+                realName: (formData.realName || '').trim(),
+                phoneNumber: (formData.phoneNumber || '').trim(),
+                propertyName: finalPropName || 'Other',
+                location: finalLocation || 'Not Specified',
                 userId: auth.currentUser.uid,
                 userName: formData.realName || auth.currentUser.displayName || auth.currentUser.email.split('@')[0],
                 userEmail: auth.currentUser.email,
@@ -402,15 +402,15 @@ export default function RoommateMatching() {
                 isExternal: !isStayZenBooking,
                 createdAt: formData.createdAt || new Date().toISOString(),
                 qualities: formData.qualities || 'Flexible',
-                rent: finalRent,
+                rent: finalRent || 'Price on request',
                 amenities: formData.amenities || 'Not specified',
                 description: formData.description || '',
                 sharingType: formData.sharingType || '2x Sharing',
                 posterGender: formData.posterGender || 'Male',
                 preferredGender: formData.preferredGender || 'Any',
                 posterOccupation: formData.posterOccupation || '',
-                propertyImages: uploadedUrls,
-                propertyImage: finalImage
+                propertyImages: uploadedUrls || [],
+                propertyImage: finalImage || ''
             };
 
             const postData = {

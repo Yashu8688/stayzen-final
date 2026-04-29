@@ -45,7 +45,7 @@ const Footer = () => {
                 <div className="footer-section brand-info">
                     <Link to="/" className="footer-brand">
                         <img src="/logo.svg" className="footer-logo" alt="StayZen" />
-                        <span className="brand-main">Stay<span>Zen</span></span>
+                        <span className="brand-main">tay<span>Zen</span></span>
                     </Link>
                     <p className="footer-desc">{data.description}</p>
                     <div className="social-links">

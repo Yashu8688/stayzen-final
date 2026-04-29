@@ -65,7 +65,7 @@ const Sidebar = ({ isOpen, toggleSidebar }) => {
                         <img src="/logo.svg" className="vial-icon" alt="Logo" style={{ width: 30, height: 30 }} />
                     </div>
                     <div className="brand-text-intel">
-                        <span className="brand-main">Stay<span>Zen</span></span>
+                        <span className="brand-main">tay<span>Zen</span></span>
                         <span className="brand-sub">USER CLOUD</span>
                     </div>
                 </Link>
