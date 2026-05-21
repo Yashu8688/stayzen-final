@@ -173,48 +173,51 @@ export default function BookingsPage({ setActiveTab, userId }) {
 
     return (
         <div className="bk-container">
-            <div className="bk-header">
-                <div className="bk-header-title">
-                    <h2>Bookings</h2>
-                    <p>Track tour requests, confirm residencies, and manage reservations.</p>
-                </div>
-            </div>
-
-            <div className="bk-actions-bar">
-                <div className="bk-search-wrapper">
-                    <IoSearchOutline className="bk-search-icon" size={18} />
-                    <input
-                        type="text"
-                        placeholder="Search by guest or property..."
-                        className="bk-search-input"
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                    />
-                </div>
-                <div className="bk-date-filter-wrapper">
-                    <label className="bk-date-label">Filter by Booking Date:</label>
-                    <div className="bk-date-input-group">
-                        <input
-                            type="date"
-                            className="bk-date-picker"
-                            value={filterDate}
-                            onChange={(e) => setFilterDate(e.target.value)}
-                        />
-                        {filterDate && (
-                            <button className="bk-clear-date" onClick={() => setFilterDate('')}>Reset</button>
-                        )}
+            {/* Sticky Header Section */}
+            <div className="bk-sticky-top">
+                <div className="bk-header">
+                    <div className="bk-header-title">
+                        <h2>Bookings</h2>
+                        <p>Track tour requests, confirm residencies, and manage reservations.</p>
                     </div>
                 </div>
-                <div className="bk-filters">
-                    {['All', 'Payment Pending', 'Booked', 'Cancelled', 'Rejected'].map(status => (
-                        <button
-                            key={status}
-                            onClick={() => setFilterStatus(status)}
-                            className={`bk-filter-tab ${filterStatus === status ? 'active' : ''}`}
-                        >
-                            {status}
-                        </button>
-                    ))}
+
+                <div className="bk-actions-bar">
+                    <div className="bk-search-wrapper">
+                        <IoSearchOutline className="bk-search-icon" size={18} />
+                        <input
+                            type="text"
+                            placeholder="Search by guest or property..."
+                            className="bk-search-input"
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                        />
+                    </div>
+                    <div className="bk-date-filter-wrapper">
+                        <label className="bk-date-label">Filter by Booking Date:</label>
+                        <div className="bk-date-input-group">
+                            <input
+                                type="date"
+                                className="bk-date-picker"
+                                value={filterDate}
+                                onChange={(e) => setFilterDate(e.target.value)}
+                            />
+                            {filterDate && (
+                                <button className="bk-clear-date" onClick={() => setFilterDate('')}>Reset</button>
+                            )}
+                        </div>
+                    </div>
+                    <div className="bk-filters">
+                        {['All', 'Payment Pending', 'Booked', 'Cancelled', 'Rejected'].map(status => (
+                            <button
+                                key={status}
+                                onClick={() => setFilterStatus(status)}
+                                className={`bk-filter-tab ${filterStatus === status ? 'active' : ''}`}
+                            >
+                                {status}
+                            </button>
+                        ))}
+                    </div>
                 </div>
             </div>
 

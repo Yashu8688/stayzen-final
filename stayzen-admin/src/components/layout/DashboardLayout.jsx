@@ -223,32 +223,32 @@ const DashboardLayout = ({ onLogout }) => {
                 {/* Mobile Bottom Navigation */}
                 <nav className="mobile-bottom-nav">
                     <button 
-                        className={`nav-item ${window.location.pathname === '/dashboard' ? 'active' : ''}`}
+                        className={`nav-item ${location.pathname === '/dashboard' || location.pathname === '/' ? 'active' : ''}`}
                         onClick={() => navigate('/dashboard')}
                     >
                         <LayoutGrid size={22} />
                         <span>Home</span>
                     </button>
                     <button 
-                        className={`nav-item ${window.location.pathname === '/properties' ? 'active' : ''}`}
+                        className={`nav-item ${location.pathname === '/properties' ? 'active' : ''}`}
                         onClick={() => navigate('/properties')}
                     >
                         <Building2 size={22} />
-                        <span>Properties</span>
+                        <span>Props</span>
                     </button>
                     <button 
-                        className={`nav-item ${window.location.pathname === '/users' ? 'active' : ''}`}
+                        className={`nav-item ${location.pathname === '/users' ? 'active' : ''}`}
                         onClick={() => navigate('/users')}
                     >
                         <Users size={22} />
                         <span>Users</span>
                     </button>
                     <button 
-                        className="nav-item"
-                        onClick={() => setIsSidebarOpen(true)}
+                        className={`nav-item ${location.pathname === '/bookings' ? 'active' : ''}`}
+                        onClick={() => navigate('/bookings')}
                     >
-                        <Settings size={22} />
-                        <span>More</span>
+                        <CalendarClock size={22} />
+                        <span>Bookings</span>
                     </button>
                 </nav>
             </div>

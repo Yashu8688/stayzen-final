@@ -932,7 +932,21 @@ export const deleteRoommateRequest = async (requestId) => {
         const deletePromises = snap.docs.map(item => deleteDoc(doc(db, PROPERTIES_COLLECTION, item.id)));
         await Promise.all(deletePromises);
 
-        // 2. Fallback: Check if the property/post itself has the same ID
+        // 2. Cleanup associated chat_requests (Interests)
+        const chatReqQuery = query(collection(db, "chat_requests"), where("requestId", "==", requestId));
+        const chatReqSnap = await getDocs(chatReqQuery);
+        for (const crDoc of chatReqSnap.docs) {
+            await deleteDoc(crDoc.ref);
+        }
+
+        // 3. Cleanup associated notifications
+        const notifQuery = query(collection(db, NOTIFICATIONS_COLLECTION), where("propertyId", "==", requestId));
+        const notifSnap = await getDocs(notifQuery);
+        for (const nDoc of notifSnap.docs) {
+            await deleteDoc(nDoc.ref);
+        }
+
+        // 4. Fallback: Check if the property/post itself has the same ID
         try {
             const propRef = doc(db, PROPERTIES_COLLECTION, requestId);
             const propSnap = await getDoc(propRef);

@@ -5,16 +5,20 @@
   "targets": {
     "stayzen-dcc00": {
       "hosting": {
-        "user": [
+        "users": [
           "stayzen-dcc00"
         ],
         "vendor": [
           "stayzen-custmer"
+        ],
+        "vendor_alt": [
+          "stayzen-vendors"
         ],
         "admin": [
           "stayzen-admin-portal"
         ]
       }
     }
-  }
+  },
+  "etags": {}
 }

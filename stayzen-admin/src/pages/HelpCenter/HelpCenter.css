@@ -1,25 +1,41 @@
-.help-center-admin {
+.HelpCenter-help-center-admin {
     padding: 24px;
-    max-width: 800px;
+    max-width: 1100px;
 }
 
-.help-center-admin .page-header {
+.HelpCenter-content-row {
+    display: flex;
+    gap: 24px;
+    align-items: flex-start;
+}
+
+.HelpCenter-main-col {
+    flex: 1.2;
+    display: flex;
+    flex-direction: column;
+}
+
+.HelpCenter-side-col {
+    flex: 1;
+}
+
+.HelpCenter-help-center-admin .HelpCenter-page-header {
     margin-bottom: 30px;
 }
 
-.help-center-admin h1 {
+.HelpCenter-help-center-admin h1 {
     font-size: 28px;
     font-weight: 800;
     color: #003366;
     margin-bottom: 8px;
 }
 
-.help-center-admin .header-info p {
+.HelpCenter-help-center-admin .HelpCenter-header-info p {
     color: #64748b;
     font-size: 15px;
 }
 
-.admin-card {
+.HelpCenter-admin-card {
     background: #fff;
     border-radius: 16px;
     padding: 24px;
@@ -28,30 +44,30 @@
     margin-bottom: 24px;
 }
 
-.card-header {
+.HelpCenter-card-header {
     margin-bottom: 24px;
     padding-bottom: 16px;
     border-bottom: 1px solid #f1f5f9;
 }
 
-.card-header h3 {
+.HelpCenter-card-header h3 {
     font-size: 18px;
     color: #003366;
     margin-bottom: 4px;
 }
 
-.card-header p {
+.HelpCenter-card-header p {
     font-size: 14px;
     color: #94a3b8;
 }
 
-.support-form {
+.HelpCenter-support-form {
     display: flex;
     flex-direction: column;
     gap: 20px;
 }
 
-.form-group label {
+.HelpCenter-form-group label {
     display: block;
     font-size: 14px;
     font-weight: 600;
@@ -59,12 +75,12 @@
     margin-bottom: 8px;
 }
 
-.phone-input-container {
+.HelpCenter-phone-input-container {
     display: flex;
     gap: 12px;
 }
 
-.country-code-box {
+.HelpCenter-country-code-box {
     display: flex;
     align-items: center;
     background: #f8fafc;
@@ -74,13 +90,13 @@
     overflow: hidden;
 }
 
-.country-code-box .prefix {
+.HelpCenter-country-code-box .HelpCenter-prefix {
     padding: 0 8px 0 12px;
     color: #64748b;
     font-weight: 600;
 }
 
-.country-code-box input {
+.HelpCenter-country-code-box input {
     width: 100%;
     border: none;
     background: transparent;
@@ -90,14 +106,14 @@
     outline: none;
 }
 
-.number-box {
+.HelpCenter-number-box {
     flex: 1;
     background: #f8fafc;
     border: 1px solid #e2e8f0;
     border-radius: 10px;
 }
 
-.number-box input {
+.HelpCenter-number-box input {
     width: 100%;
     border: none;
     background: transparent;
@@ -107,19 +123,19 @@
     outline: none;
 }
 
-.country-code-box:focus-within,
-.number-box:focus-within {
+.HelpCenter-country-code-box:focus-within,
+.HelpCenter-number-box:focus-within {
     border-color: #45A194;
 }
 
-.form-group small {
+.HelpCenter-form-group small {
     display: block;
     margin-top: 8px;
     color: #94a3b8;
     font-size: 12px;
 }
 
-.save-btn {
+.HelpCenter-save-btn {
     background: var(--primary-gradient);
     color: #fff;
     border: none;
@@ -131,46 +147,46 @@
     transition: background 0.2s;
 }
 
-.save-btn:hover {
+.HelpCenter-save-btn:hover {
     background: #158b82;
 }
 
-.save-btn:disabled {
+.HelpCenter-save-btn:disabled {
     background: #94a3b8;
     cursor: not-allowed;
 }
 
-.status-message {
+.HelpCenter-status-message {
     padding: 12px;
     border-radius: 8px;
     font-size: 14px;
     font-weight: 500;
 }
 
-.status-message.success {
+.HelpCenter-status-message.HelpCenter-success {
     background: #f0fdf4;
     color: #166534;
     border: 1px solid #bbf7d0;
 }
 
-.status-message.error {
+.HelpCenter-status-message.HelpCenter-error {
     background: #fef2f2;
     color: #991b1b;
     border: 1px solid #fecaca;
 }
 
-.faq-management {
+.HelpCenter-faq-management {
     display: flex;
     flex-direction: column;
     gap: 20px;
 }
 
-.add-faq-form {
+.HelpCenter-add-faq-form {
     display: flex;
     gap: 12px;
 }
 
-.add-faq-form input {
+.HelpCenter-add-faq-form input {
     flex: 1;
     padding: 12px;
     border: 1px solid #e2e8f0;
@@ -180,11 +196,11 @@
     background: #f8fafc;
 }
 
-.add-faq-form input:focus {
+.HelpCenter-add-faq-form input:focus {
     border-color: #45A194;
 }
 
-.add-faq-form button {
+.HelpCenter-add-faq-form button {
     padding: 0 20px;
     background: var(--primary-gradient);
     color: white;
@@ -194,13 +210,13 @@
     cursor: pointer;
 }
 
-.admin-faq-list {
+.HelpCenter-admin-faq-list {
     display: flex;
     flex-direction: column;
     gap: 10px;
 }
 
-.admin-faq-item {
+.HelpCenter-admin-faq-item {
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -210,12 +226,12 @@
     border: 1px solid #f1f5f9;
 }
 
-.admin-faq-item span {
+.HelpCenter-admin-faq-item span {
     font-size: 14px;
     color: #475569;
 }
 
-.delete-faq-btn {
+.HelpCenter-delete-faq-btn {
     background: none;
     border: none;
     color: #ef4444;
@@ -227,47 +243,47 @@
     border-radius: 6px;
 }
 
-.delete-faq-btn:hover {
+.HelpCenter-delete-faq-btn:hover {
     background: #fef2f2;
 }
 
-.empty-msg {
+.HelpCenter-empty-msg {
     text-align: center;
     color: #94a3b8;
     font-size: 14px;
     padding: 20px;
 }
 
-.preview-list {
+.HelpCenter-preview-list {
     display: flex;
     flex-direction: column;
     gap: 12px;
 }
 
-.preview-item {
+.HelpCenter-preview-item {
     display: flex;
     justify-content: space-between;
     font-size: 14px;
 }
 
-.preview-item .label {
+.HelpCenter-preview-item .HelpCenter-label {
     color: #64748b;
 }
 
-.preview-item .value {
+.HelpCenter-preview-item .HelpCenter-value {
     font-weight: 600;
     color: #003366;
 }
 
-.preview-item .value.disabled {
+.HelpCenter-preview-item .HelpCenter-value.HelpCenter-disabled {
     color: #ef4444;
 }
 
-.preview-item .value.enabled {
+.HelpCenter-preview-item .HelpCenter-value.HelpCenter-enabled {
     color: #45A194;
 }
 
-.loading {
+.HelpCenter-loading {
     padding: 50px;
     text-align: center;
     color: #64748b;
@@ -277,92 +293,101 @@
 
 /* TABLET (768px) */
 @media (max-width: 768px) {
-    .help-center-admin {
+    .HelpCenter-content-row {
+        flex-direction: column;
+        gap: 0;
+    }
+
+    .HelpCenter-main-col, .HelpCenter-side-col {
+        width: 100%;
+    }
+
+    .HelpCenter-help-center-admin {
         padding: 16px;
         max-width: 100%;
     }
 
-    .help-center-admin .page-header {
+    .HelpCenter-help-center-admin .HelpCenter-page-header {
         margin-bottom: 20px;
     }
 
-    .help-center-admin h1 {
+    .HelpCenter-help-center-admin h1 {
         font-size: 20px;
         margin-bottom: 6px;
     }
 
-    .help-center-admin .header-info p {
+    .HelpCenter-help-center-admin .HelpCenter-header-info p {
         font-size: 13px;
     }
 
-    .admin-card {
+    .HelpCenter-admin-card {
         border-radius: 14px;
         padding: 16px;
         margin-bottom: 16px;
     }
 
-    .card-header {
+    .HelpCenter-card-header {
         margin-bottom: 16px;
         padding-bottom: 12px;
     }
 
-    .card-header h3 {
+    .HelpCenter-card-header h3 {
         font-size: 16px;
     }
 
-    .card-header p {
+    .HelpCenter-card-header p {
         font-size: 12px;
     }
 
-    .form-group label {
+    .HelpCenter-form-group label {
         font-size: 13px;
     }
 
-    .phone-input-container {
+    .HelpCenter-phone-input-container {
         gap: 8px;
         flex-direction: column;
     }
 
-    .country-code-box {
+    .HelpCenter-country-code-box {
         width: 100%;
     }
 
-    .number-box {
+    .HelpCenter-number-box {
         width: 100%;
     }
 
-    .form-group small {
+    .HelpCenter-form-group small {
         font-size: 11px;
     }
 
-    .add-faq-form {
+    .HelpCenter-add-faq-form {
         gap: 8px;
         flex-direction: column;
     }
 
-    .add-faq-form input,
-    .add-faq-form button {
+    .HelpCenter-add-faq-form input,
+    .HelpCenter-add-faq-form button {
         padding: 10px;
         font-size: 12px;
     }
 
-    .add-faq-form button {
+    .HelpCenter-add-faq-form button {
         width: 100%;
     }
 
-    .admin-faq-list {
+    .HelpCenter-admin-faq-list {
         gap: 8px;
     }
 
-    .admin-faq-item {
+    .HelpCenter-admin-faq-item {
         padding: 10px 12px;
     }
 
-    .admin-faq-item span {
+    .HelpCenter-admin-faq-item span {
         font-size: 13px;
     }
 
-    .preview-item {
+    .HelpCenter-preview-item {
         font-size: 13px;
         padding: 8px 0;
     }
@@ -370,161 +395,161 @@
 
 /* MOBILE (480px) */
 @media (max-width: 480px) {
-    .help-center-admin {
+    .HelpCenter-help-center-admin {
         padding: 12px;
         max-width: 100%;
     }
 
-    .help-center-admin .page-header {
+    .HelpCenter-help-center-admin .HelpCenter-page-header {
         margin-bottom: 16px;
     }
 
-    .help-center-admin h1 {
+    .HelpCenter-help-center-admin h1 {
         font-size: 18px;
         margin-bottom: 4px;
     }
 
-    .help-center-admin .header-info p {
+    .HelpCenter-help-center-admin .HelpCenter-header-info p {
         font-size: 12px;
     }
 
-    .admin-card {
+    .HelpCenter-admin-card {
         border-radius: 12px;
         padding: 12px;
         margin-bottom: 12px;
     }
 
-    .card-header {
+    .HelpCenter-card-header {
         margin-bottom: 12px;
         padding-bottom: 10px;
     }
 
-    .card-header h3 {
+    .HelpCenter-card-header h3 {
         font-size: 14px;
     }
 
-    .card-header p {
+    .HelpCenter-card-header p {
         font-size: 11px;
     }
 
-    .support-form {
+    .HelpCenter-support-form {
         gap: 12px;
     }
 
-    .form-group {
+    .HelpCenter-form-group {
         gap: 12px;
     }
 
-    .form-group label {
+    .HelpCenter-form-group label {
         font-size: 12px;
         margin-bottom: 6px;
     }
 
-    .form-group input,
-    .form-group textarea {
+    .HelpCenter-form-group input,
+    .HelpCenter-form-group textarea {
         padding: 10px;
         font-size: 12px;
         border-radius: 8px;
     }
 
-    .phone-input-container {
+    .HelpCenter-phone-input-container {
         gap: 6px;
         flex-direction: column;
     }
 
-    .country-code-box {
+    .HelpCenter-country-code-box {
         width: 100%;
         border-radius: 8px;
     }
 
-    .country-code-box input {
+    .HelpCenter-country-code-box input {
         padding: 10px;
         font-size: 12px;
     }
 
-    .number-box {
+    .HelpCenter-number-box {
         width: 100%;
         border-radius: 8px;
     }
 
-    .number-box input {
+    .HelpCenter-number-box input {
         padding: 10px;
         font-size: 12px;
     }
 
-    .form-group small {
+    .HelpCenter-form-group small {
         font-size: 10px;
         margin-top: 4px;
     }
 
-    .save-btn {
+    .HelpCenter-save-btn {
         padding: 10px;
         font-size: 12px;
         border-radius: 8px;
     }
 
-    .status-message {
+    .HelpCenter-status-message {
         padding: 10px;
         font-size: 12px;
         border-radius: 8px;
     }
 
-    .faq-management {
+    .HelpCenter-faq-management {
         gap: 12px;
     }
 
-    .add-faq-form {
+    .HelpCenter-add-faq-form {
         gap: 6px;
         flex-direction: column;
     }
 
-    .add-faq-form input {
+    .HelpCenter-add-faq-form input {
         padding: 10px;
         font-size: 12px;
         border-radius: 8px;
     }
 
-    .add-faq-form button {
+    .HelpCenter-add-faq-form button {
         padding: 10px;
         font-size: 12px;
         border-radius: 8px;
         width: 100%;
     }
 
-    .admin-faq-list {
+    .HelpCenter-admin-faq-list {
         gap: 6px;
     }
 
-    .admin-faq-item {
+    .HelpCenter-admin-faq-item {
         padding: 8px 10px;
         flex-wrap: wrap;
         border-radius: 8px;
     }
 
-    .admin-faq-item span {
+    .HelpCenter-admin-faq-item span {
         font-size: 12px;
     }
 
-    .delete-faq-btn {
+    .HelpCenter-delete-faq-btn {
         padding: 2px;
     }
 
-    .empty-msg {
+    .HelpCenter-empty-msg {
         padding: 15px;
         font-size: 12px;
     }
 
-    .preview-list {
+    .HelpCenter-preview-list {
         gap: 8px;
     }
 
-    .preview-item {
+    .HelpCenter-preview-item {
         font-size: 12px;
         padding: 6px 0;
         flex-wrap: wrap;
     }
 
-    .loading {
+    .HelpCenter-loading {
         padding: 30px 16px;
     }
 }

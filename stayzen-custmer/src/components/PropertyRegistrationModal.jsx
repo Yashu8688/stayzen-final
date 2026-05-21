@@ -1,8 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MapContainer, TileLayer, Marker, useMapEvents, useMap } from 'react-leaflet';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
+import { GoogleMap, useJsApiLoader, Marker, Autocomplete } from '@react-google-maps/api';
 import './properties.css';
 import { 
     Building2, Home, Hotel, MapPin, Navigation, 
@@ -11,49 +9,24 @@ import {
     CreditCard, Building, Hash, ShieldCheck
 } from 'lucide-react';
 
-
-// Fix for Leaflet default icon issues in React
-delete L.Icon.Default.prototype._getIconUrl;
-L.Icon.Default.mergeOptions({
-    iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
-    iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
-    shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
-});
-
-// Helper component for Map Marker
-function LocationMarker({ position, onPositionChange }) {
-    useMapEvents({
-        click(e) {
-            onPositionChange(e.latlng);
-        },
-    });
-
-    return (
-        <Marker
-            position={position}
-            draggable={true}
-            eventHandlers={{
-                dragend: (e) => {
-                    onPositionChange(e.target.getLatLng());
-                },
-            }}
-        />
-    );
-}
-
-// Helper to recenter map
-function RecenterMap({ center }) {
-    const map = useMap();
-    useEffect(() => {
-        if (center) {
-            map.flyTo(center, 15, { duration: 1.5 });
-        }
-    }, [center, map]);
-    return null;
-}
-
+// Google Maps Configuration
+const GOOGLE_MAPS_API_KEY = "AIzaSyBd4He3yQcnMKV3qgMmdApz16tB_f7Buhs";
+const libraries = ['places'];
+const mapContainerStyle = {
+    width: '100%',
+    height: '100%',
+    borderRadius: '16px'
+};
+const defaultCenter = { lat: 17.3850, lng: 78.4867 }; // Hyderabad
 
 const PropertyRegistrationModal = ({ isOpen, onClose, onComplete, userId }) => {
+    const { isLoaded, loadError } = useJsApiLoader({
+        googleMapsApiKey: GOOGLE_MAPS_API_KEY,
+        libraries: libraries,
+    });
+
+    const [autocomplete, setAutocomplete] = useState(null);
+    const [map, setMap] = useState(null);
     const [registrationStep, setRegistrationStep] = useState(1);
     const [propertyType, setPropertyType] = useState('Apartment');
     const [errorFields, setErrorFields] = useState([]);
@@ -110,8 +83,8 @@ const PropertyRegistrationModal = ({ isOpen, onClose, onComplete, userId }) => {
         ifscCode: ''
     });
 
-    const [markerPosition, setMarkerPosition] = useState([17.3850, 78.4867]);
-    const [mapCenter, setMapCenter] = useState([17.3850, 78.4867]);
+    const [markerPosition, setMarkerPosition] = useState(defaultCenter);
+    const [mapCenter, setMapCenter] = useState(defaultCenter);
     const [isSearchingLocation, setIsSearchingLocation] = useState(false);
     const [isSearching, setIsSearching] = useState(false);
     const [searchResults, setSearchResults] = useState([]);
@@ -173,8 +146,8 @@ const PropertyRegistrationModal = ({ isOpen, onClose, onComplete, userId }) => {
                 accountNumber: '',
                 ifscCode: ''
             });
-            setMarkerPosition([17.3850, 78.4867]);
-            setMapCenter([17.3850, 78.4867]);
+            setMarkerPosition(defaultCenter);
+            setMapCenter(defaultCenter);
             setIsSearchingLocation(false);
             setSearchResults([]);
             setHasNoResults(false);
@@ -242,75 +215,71 @@ const PropertyRegistrationModal = ({ isOpen, onClose, onComplete, userId }) => {
         }
     };
 
-    const handleSelectLocation = (item) => {
-        const address = item.address || {};
-        
-        // 🌍 Intelligent Address Mapping
-        const state = address.state || address.region || '';
-        const city = address.city || address.town || address.municipality || address.state_district || '';
-        const colonyArea = address.suburb || address.neighbourhood || address.subdistrict || address.village || address.hamlet || address.road || '';
-        const lat = item.lat || markerPosition[0];
-        const lon = item.lon || markerPosition[1];
-        const googleMapsLink = `https://www.google.com/maps?q=${lat},${lon}`;
-        const pincode = address.postcode || address.pincode || '';
-        
-        const updates = { state, city, colonyArea, pincode, googleMapsLink };
-
-        if (propertyType === 'Apartment') {
-            setApartmentDetails(prev => ({ ...prev, ...updates }));
-        } else if (propertyType === 'PGs') {
-            setPgDetails(prev => ({ ...prev, ...updates }));
-        } else {
-            setHotelDetails(prev => ({ ...prev, ...updates }));
-        }
-
-        const newPos = [parseFloat(lat), parseFloat(lon)];
-        setMarkerPosition(newPos);
-        setMapCenter(newPos);
-        setSearchResults([]);
+    const onAutocompleteLoad = (autocompleteInstance) => {
+        setAutocomplete(autocompleteInstance);
     };
 
-    const handleSearchLocation = (query) => {
-        if (!query || query.length < 3) {
-            setSearchResults([]);
-            setHasNoResults(false);
-            return;
-        }
-
-        if (debounceTimer.current) clearTimeout(debounceTimer.current);
-
-        debounceTimer.current = setTimeout(async () => {
-            setIsSearching(true);
-            setHasNoResults(false);
-            try {
-                const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&addressdetails=1&limit=5&accept-language=en`);
-                const data = await response.json();
-                setSearchResults(data);
-                setHasNoResults(data.length === 0);
-            } catch (error) {
-                console.error("Search error:", error);
-            } finally {
-                setIsSearching(false);
+    const onPlaceChanged = () => {
+        if (autocomplete !== null) {
+            const place = autocomplete.getPlace();
+            if (!place.geometry || !place.geometry.location) {
+                console.log("No details available for input: '" + place.name + "'");
+                return;
             }
-        }, 600);
+
+            const lat = place.geometry.location.lat();
+            const lng = place.geometry.location.lng();
+            const newPos = { lat, lng };
+
+            setMarkerPosition(newPos);
+            setMapCenter(newPos);
+            if (map) map.panTo(newPos);
+
+            // Extract address components
+            let state = '', city = '', colonyArea = '', pincode = '';
+            
+            place.address_components.forEach(component => {
+                const types = component.types;
+                if (types.includes('administrative_area_level_1')) state = component.long_name;
+                if (types.includes('locality')) city = component.long_name;
+                if (types.includes('sublocality_level_1')) colonyArea = component.long_name;
+                if (types.includes('postal_code')) pincode = component.long_name;
+            });
+
+            const googleMapsLink = `https://www.google.com/maps?q=${lat},${lng}`;
+            const updates = { state, city, colonyArea, pincode, googleMapsLink };
+
+            if (propertyType === 'Apartment') {
+                setApartmentDetails(prev => ({ ...prev, ...updates }));
+            } else if (propertyType === 'PGs') {
+                setPgDetails(prev => ({ ...prev, ...updates }));
+            } else {
+                setHotelDetails(prev => ({ ...prev, ...updates }));
+            }
+        }
     };
 
     const handleCurrentLocation = () => {
         if (!navigator.geolocation) return;
         setIsSearchingLocation(true);
         navigator.geolocation.getCurrentPosition(async (pos) => {
-            try {
-                const { latitude, longitude } = pos.coords;
-                setMarkerPosition([latitude, longitude]);
-                setMapCenter([latitude, longitude]);
-                const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&addressdetails=1&accept-language=en`);
-                const data = await response.json();
-                handleSelectLocation(data);
-                setIsSearchingLocation(false);
-            } catch (error) {
-                console.error("Reverse geocoding error:", error);
-                setIsSearchingLocation(false);
+            const { latitude, longitude } = pos.coords;
+            const newPos = { lat: latitude, lng: longitude };
+            setMarkerPosition(newPos);
+            setMapCenter(newPos);
+            if (map) map.panTo(newPos);
+            
+            const googleMapsLink = `https://www.google.com/maps?q=${latitude},${longitude}`;
+            const updates = { googleMapsLink };
+
+            if (propertyType === 'Apartment') {
+                setApartmentDetails(prev => ({ ...prev, ...updates }));
+            } else if (propertyType === 'PGs') {
+                setPgDetails(prev => ({ ...prev, ...updates }));
+            } else {
+                setHotelDetails(prev => ({ ...prev, ...updates }));
             }
+            setIsSearchingLocation(false);
         }, (err) => {
             console.error("Geolocation error:", err);
             setIsSearchingLocation(false);
@@ -635,43 +604,32 @@ const PropertyRegistrationModal = ({ isOpen, onClose, onComplete, userId }) => {
                                                 />
                                             </div>
 
-                                            <div className="premium-location-selector">
-                                            {/* Standalone Search Bar */}
                                             <div className="premium-input-group" style={{ marginBottom: '16px' }}>
                                                 <label>Search for your location</label>
-                                                <div className="map-search-container" ref={searchResultRef}>
-                                                    <div className="search-pill-standalone">
-                                                        {isSearching ? <Loader2 className="search-pill-icon pp-spin" size={18} /> : <Search className="search-pill-icon" size={18} />}
-                                                        <input 
-                                                            type="text" 
-                                                            placeholder="Search building, street, or area..."
-                                                            onChange={(e) => handleSearchLocation(e.target.value)}
-                                                            className="map-floating-input"
-                                                        />
-                                                    </div>
-
-                                                    {(searchResults.length > 0 || hasNoResults) && (
-                                                        <div className="map-suggestions-float-standalone">
-                                                            {searchResults.length > 0 ? (
-                                                                searchResults.map((item, idx) => (
-                                                                    <div 
-                                                                        key={idx} 
-                                                                        className="suggestion-row"
-                                                                        onClick={() => handleSelectLocation(item)}
-                                                                    >
-                                                                        <MapPin size={16} className="suggestion-row-icon" />
-                                                                        <div className="suggestion-row-text">
-                                                                            <span className="name">{item.display_name.split(',')[0]}</span>
-                                                                            <span className="desc">{item.display_name.split(',').slice(1).join(',')}</span>
-                                                                        </div>
-                                                                    </div>
-                                                                ))
-                                                            ) : (
-                                                                <div className="suggestion-row empty">
-                                                                    <AlertCircle size={16} />
-                                                                    <span>No locations found. Try being more specific.</span>
-                                                                </div>
-                                                            )}
+                                                <div className="map-search-container">
+                                                    {isLoaded ? (
+                                                        <Autocomplete
+                                                            onLoad={onAutocompleteLoad}
+                                                            onPlaceChanged={onPlaceChanged}
+                                                            options={{
+                                                                componentRestrictions: { country: "in" },
+                                                                fields: ["address_components", "geometry", "icon", "name"],
+                                                                types: ["establishment", "geocode"]
+                                                            }}
+                                                        >
+                                                            <div className="search-pill-standalone">
+                                                                <Search className="search-pill-icon" size={18} />
+                                                                <input 
+                                                                    type="text" 
+                                                                    placeholder="Search building, street, or area..."
+                                                                    className="map-floating-input"
+                                                                />
+                                                            </div>
+                                                        </Autocomplete>
+                                                    ) : (
+                                                        <div className="search-pill-standalone">
+                                                            <Loader2 className="search-pill-icon pp-spin" size={18} />
+                                                            <input type="text" placeholder="Loading Maps..." className="map-floating-input" disabled />
                                                         </div>
                                                     )}
                                                 </div>
@@ -702,21 +660,45 @@ const PropertyRegistrationModal = ({ isOpen, onClose, onComplete, userId }) => {
                                             </div>
 
                                             <div className="map-preview-premium">
-                                                <MapContainer center={mapCenter} zoom={13} style={{ height: '100%', width: '100%' }}>
-                                                    <TileLayer url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png" />
-                                                    <LocationMarker position={markerPosition} onPositionChange={async (pos) => {
-                                                        const { lat, lng } = pos;
-                                                        setMarkerPosition([lat, lng]);
-                                                        try {
-                                                            const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&addressdetails=1&accept-language=en`);
-                                                            const data = await response.json();
-                                                            handleSelectLocation(data);
-                                                        } catch (err) {
-                                                            console.error("Marker move error:", err);
-                                                        }
-                                                    }} />
-                                                    <RecenterMap center={mapCenter} />
-                                                </MapContainer>
+                                                {isLoaded ? (
+                                                    <GoogleMap
+                                                        mapContainerStyle={mapContainerStyle}
+                                                        center={mapCenter}
+                                                        zoom={15}
+                                                        onLoad={map => setMap(map)}
+                                                        onClick={(e) => {
+                                                            const newPos = { lat: e.latLng.lat(), lng: e.latLng.lng() };
+                                                            setMarkerPosition(newPos);
+                                                            const googleMapsLink = `https://www.google.com/maps?q=${newPos.lat},${newPos.lng}`;
+                                                            const updates = { googleMapsLink };
+                                                            if (propertyType === 'Apartment') setApartmentDetails(prev => ({ ...prev, ...updates }));
+                                                            else if (propertyType === 'PGs') setPgDetails(prev => ({ ...prev, ...updates }));
+                                                            else setHotelDetails(prev => ({ ...prev, ...updates }));
+                                                        }}
+                                                        options={{
+                                                            disableDefaultUI: true,
+                                                            zoomControl: true,
+                                                        }}
+                                                    >
+                                                        <Marker 
+                                                            position={markerPosition} 
+                                                            draggable={true}
+                                                            onDragEnd={(e) => {
+                                                                const newPos = { lat: e.latLng.lat(), lng: e.latLng.lng() };
+                                                                setMarkerPosition(newPos);
+                                                                const googleMapsLink = `https://www.google.com/maps?q=${newPos.lat},${newPos.lng}`;
+                                                                const updates = { googleMapsLink };
+                                                                if (propertyType === 'Apartment') setApartmentDetails(prev => ({ ...prev, ...updates }));
+                                                                else if (propertyType === 'PGs') setPgDetails(prev => ({ ...prev, ...updates }));
+                                                                else setHotelDetails(prev => ({ ...prev, ...updates }));
+                                                            }}
+                                                        />
+                                                    </GoogleMap>
+                                                ) : (
+                                                    <div className="map-loading-placeholder">
+                                                        {loadError ? "Error loading maps" : "Loading Map..."}
+                                                    </div>
+                                                )}
 
                                                 {/* Bottom Hint Pill */}
                                                 <div className="map-bottom-pill">
@@ -725,28 +707,6 @@ const PropertyRegistrationModal = ({ isOpen, onClose, onComplete, userId }) => {
                                                 </div>
                                             </div>
 
-                                            <div className="location-data-display">
-                                                <div className="location-pill-wrap">
-                                                    <div className="loc-pill">
-                                                        <MapPin size={14} />
-                                                        <span>{propertyType === 'Apartment' ? (apartmentDetails.city || 'Select city') : (propertyType === 'Hotel' ? (hotelDetails.city || 'Select city') : (pgDetails.city || 'Select city'))}</span>
-                                                    </div>
-                                                    {(propertyType === 'Apartment' ? apartmentDetails.pincode : (propertyType === 'Hotel' ? hotelDetails.pincode : pgDetails.pincode)) && (
-                                                        <div className="loc-pill secondary">
-                                                            <span>ZIP {propertyType === 'Apartment' ? apartmentDetails.pincode : (propertyType === 'Hotel' ? hotelDetails.pincode : pgDetails.pincode)}</span>
-                                                        </div>
-                                                    )}
-                                                </div>
-                                                <a 
-                                                    href={propertyType === 'Apartment' ? apartmentDetails.googleMapsLink : (propertyType === 'PGs' ? pgDetails.googleMapsLink : hotelDetails.googleMapsLink)} 
-                                                    target="_blank" 
-                                                    rel="noreferrer"
-                                                    className="map-external-link"
-                                                >
-                                                    Final Check on Maps <ChevronRight size={14} />
-                                                </a>
-                                            </div>
-                                        </div>
                                     </motion.div>
                                 )}
 

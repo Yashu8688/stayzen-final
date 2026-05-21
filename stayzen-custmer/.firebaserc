@@ -7,6 +7,10 @@
       "hosting": {
         "vendors": [
           "stayzen-vendors"
+        ],
+        "vendor": [
+          "stayzen-custmer",
+          "stayzen-vendors"
         ]
       }
     }

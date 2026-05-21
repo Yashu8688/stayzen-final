@@ -33,7 +33,7 @@ function App() {
         }, { merge: true });
 
         sessionStorage.setItem('v_tracked', 'true');
-        console.log("Visit tracked for Vendor site (sharded)");
+        // console.log("Visit tracked for Vendor site (sharded)");
       } catch (err) {
         console.error("Tracking Error:", err);
       }

@@ -18,28 +18,65 @@ import SiteSettings from './pages/SiteSettings/SiteSettings';
 import BankApprovals from './pages/BankApprovals/BankApprovals';
 import './App.css';
 
+import { auth, db } from './firebase';
+import { onAuthStateChanged } from 'firebase/auth';
+import { doc, getDoc } from 'firebase/firestore';
+
 function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const adminLoggedIn = localStorage.getItem('adminLoggedIn');
-    if (adminLoggedIn === 'true') {
-      setIsLoggedIn(true);
-    }
-    setLoading(false);
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        // Double check admin role in Firestore for persistence security
+        try {
+          const userDoc = await getDoc(doc(db, 'users', user.uid));
+          const userData = userDoc.exists() ? userDoc.data() : null;
+          
+          if (userData && (userData.role === 'admin' || userData.isAdmin === true) || user.email === 'stayzenconnect@gmail.com') {
+            setIsLoggedIn(true);
+            localStorage.setItem('adminLoggedIn', 'true');
+          } else {
+            setIsLoggedIn(false);
+            localStorage.removeItem('adminLoggedIn');
+          }
+        } catch (error) {
+          console.error("Error verifying admin role:", error);
+          setIsLoggedIn(false);
+        }
+      } else {
+        setIsLoggedIn(false);
+        localStorage.removeItem('adminLoggedIn');
+      }
+      setLoading(false);
+    });
+
+    return () => unsubscribe();
   }, []);
 
   const handleLogin = () => {
     setIsLoggedIn(true);
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem('adminLoggedIn');
-    setIsLoggedIn(false);
+  const handleLogout = async () => {
+    try {
+      await auth.signOut();
+      localStorage.removeItem('adminLoggedIn');
+      setIsLoggedIn(false);
+    } catch (error) {
+      console.error("Logout error:", error);
+    }
   };
 
-  if (loading) return null;
+  if (loading) {
+    return (
+      <div className="loading-screen">
+        <div className="spinner"></div>
+        <p>StayZen Security Sync...</p>
+      </div>
+    );
+  }
 
   return (
     <Routes>

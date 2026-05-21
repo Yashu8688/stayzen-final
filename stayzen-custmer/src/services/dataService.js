@@ -28,12 +28,12 @@ const BANK_COLLECTION = "bank";
 // USERS & PROFILE
 export const getOrCreateManagerProfile = async (user) => {
     try {
-        console.log("DEBUG: Checking/Creating profile for UID:", user.uid);
+        // console.log("DEBUG: Checking/Creating profile for UID:", user.uid);
         const userRef = doc(db, USERS_COLLECTION, user.uid);
         const userSnap = await getDoc(userRef);
 
         if (!userSnap.exists()) {
-            console.log("DEBUG: No profile found. Creating new Manager profile...");
+            // console.log("DEBUG: No profile found. Creating new Manager profile...");
             const newProfile = {
                 uid: user.uid,
                 fullName: user.displayName || "Google User",
@@ -45,10 +45,10 @@ export const getOrCreateManagerProfile = async (user) => {
                 lastLogin: new Date().toISOString()
             };
             await setDoc(userRef, newProfile);
-            console.log("DEBUG: New profile created successfully.");
+            // console.log("DEBUG: New profile created successfully.");
             return { ...newProfile, isNew: true };
         } else {
-            console.log("DEBUG: Profile exists. Upgrading/Updating to Approved Manager...");
+            // console.log("DEBUG: Profile exists. Upgrading/Updating to Approved Manager...");
             const existingData = userSnap.data();
             const updateData = {
                 lastLogin: new Date().toISOString(),
@@ -205,7 +205,6 @@ export const subscribeToProperties = (ownerId, callback) => {
         }
     );
 };
-
 export const deleteProperty = async (propertyId) => {
     try {
         // 1. Delete the property itself
@@ -214,12 +213,16 @@ export const deleteProperty = async (propertyId) => {
         // 2. Find and delete associated posts (Cascade Delete)
         const postsQuery = query(collection(db, "posts"), where("propertyId", "==", propertyId));
         const postsSnapshot = await getDocs(postsQuery);
-
-        const deletePromises = postsSnapshot.docs.map(postDoc =>
-            deleteDoc(doc(db, "posts", postDoc.id))
-        );
-
+        const deletePromises = postsSnapshot.docs.map(postDoc => deleteDoc(doc(db, "posts", postDoc.id)));
         await Promise.all(deletePromises);
+
+        // 3. Clean up Roommate Matching requests associated with this property
+        const roommateQuery = query(collection(db, "roommate_requests"), where("propertyName", "==", propertyId)); 
+        const roommateSnap = await getDocs(roommateQuery);
+        const roommateDeletePromises = roommateSnap.docs.map(docSnap => deleteDoc(docSnap.ref));
+        await Promise.all(roommateDeletePromises);
+
+        console.log(`✅ Property ${propertyId} and all associated broadcasts purged.`);
     } catch (error) {
         console.error("Error deleting property: ", error);
         throw error;

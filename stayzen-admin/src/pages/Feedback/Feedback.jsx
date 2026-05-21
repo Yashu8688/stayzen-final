@@ -43,13 +43,13 @@ const Feedback = () => {
     );
 
     return (
-        <div className="feedback-page">
-            <div className="page-header">
-                <div className="header-info">
+        <div className="Feedback-feedback-page">
+            <div className="Feedback-page-header">
+                <div className="Feedback-header-info">
                     <h1>User Feedback</h1>
                     <p>Review and manage ratings and comments from app users.</p>
                 </div>
-                <div className="search-box">
+                <div className="Feedback-search-box">
                     <input
                         type="text"
                         placeholder="Search feedback..."
@@ -59,12 +59,12 @@ const Feedback = () => {
                 </div>
             </div>
 
-            <div className="feedback-stats">
-                <div className="stat-card">
+            <div className="Feedback-feedback-stats">
+                <div className="Feedback-stat-card">
                     <h3>Total Feedbacks</h3>
                     <span>{feedbacks.length}</span>
                 </div>
-                <div className="stat-card">
+                <div className="Feedback-stat-card">
                     <h3>Avg. Rating</h3>
                     <span>
                         {feedbacks.length > 0
@@ -74,33 +74,33 @@ const Feedback = () => {
                 </div>
             </div>
 
-            <div className="feedback-grid">
+            <div className="Feedback-feedback-grid">
                 {loading ? (
-                    <div className="loading-state">Loading feedbacks...</div>
+                    <div className="Feedback-loading-state">Loading feedbacks...</div>
                 ) : (
                     filteredFeedback.map(fb => (
-                        <div key={fb.id} className="feedback-card">
-                            <div className="fb-card-header">
-                                <div className="user-info">
+                        <div key={fb.id} className="Feedback-feedback-card">
+                            <div className="Feedback-fb-card-header">
+                                <div className="Feedback-user-info">
                                     <h4>{fb.userName || 'Anonymous'}</h4>
                                     <span>{fb.userEmail || 'No email provided'}</span>
                                 </div>
-                                <div className="rating-badge">
+                                <div className="Feedback-rating-badge">
                                     {'⭐'.repeat(fb.rating || 0)}
                                 </div>
                             </div>
-                            <div className="fb-content">
+                            <div className="Feedback-fb-content">
                                 <p>"{fb.message}"</p>
                             </div>
-                            <div className="fb-footer">
-                                <span className="date">{new Date(fb.createdAt).toLocaleDateString()}</span>
-                                <button className="delete-btn" onClick={() => handleDelete(fb.id)}>Delete</button>
+                            <div className="Feedback-fb-footer">
+                                <span className="Feedback-date">{new Date(fb.createdAt).toLocaleDateString()}</span>
+                                <button className="Feedback-delete-btn" onClick={() => handleDelete(fb.id)}>Delete</button>
                             </div>
                         </div>
                     ))
                 )}
                 {!loading && filteredFeedback.length === 0 && (
-                    <div className="empty-state">No feedback found.</div>
+                    <div className="Feedback-empty-state">No feedback found.</div>
                 )}
             </div>
         </div>

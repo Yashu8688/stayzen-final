@@ -16,7 +16,7 @@ const Blogs = () => {
     const [editingId, setEditingId] = useState(null);
     const [newBlog, setNewBlog] = useState({
         title: '',
-        content: '',       // kept for backward compat
+        content: '',
         imageFile: null,
         imageUrl: '',
         sections: [emptySection()],
@@ -32,7 +32,6 @@ const Blogs = () => {
             setBlogs(data.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)));
             setLoading(false);
 
-            // Auto-Migration: Generate slugs for old blogs
             data.forEach(async (blog) => {
                 if (blog.title && !blog.slug) {
                     const slug = blog.title.toLowerCase().trim()
@@ -45,7 +44,6 @@ const Blogs = () => {
         return () => unsubscribe();
     }, []);
 
-    /* ── Section helpers ── */
     const updateSection = (idx, field, value) => {
         const secs = [...newBlog.sections];
         secs[idx] = { ...secs[idx], [field]: value };
@@ -59,12 +57,10 @@ const Blogs = () => {
         setNewBlog({ ...newBlog, sections: secs.length ? secs : [emptySection()] });
     };
 
-    /* ── Cover image ── */
     const handleImageChange = (e) => {
         if (e.target.files[0]) setNewBlog({ ...newBlog, imageFile: e.target.files[0] });
     };
 
-    /* ── Edit ── */
     const handleEdit = (blog) => {
         setNewBlog({
             title: blog.title,
@@ -84,7 +80,21 @@ const Blogs = () => {
         window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
-    /* ── Save ── */
+    const resetForm = () => {
+        setNewBlog({
+            title: '',
+            content: '',
+            imageFile: null,
+            imageUrl: '',
+            sections: [emptySection()],
+            metaTitle: '',
+            metaDescription: '',
+            metaKeywords: ''
+        });
+        setEditingId(null);
+        setIsEditing(false);
+    };
+
     const handleSave = async (e) => {
         e.preventDefault();
         setUploading(true);
@@ -92,7 +102,6 @@ const Blogs = () => {
             const slug = newBlog.title.toLowerCase().trim()
                 .replace(/[^\w\s-]/g, '').replace(/[\s_-]+/g, '-').replace(/^-+|-+$/g, '');
 
-            // Upload cover image
             let finalImageUrl = newBlog.imageUrl;
             if (newBlog.imageFile) {
                 const storRef = ref(storage, `blogs/${Date.now()}_${newBlog.imageFile.name}`);
@@ -100,7 +109,6 @@ const Blogs = () => {
                 finalImageUrl = await getDownloadURL(snap.ref);
             }
 
-            // Upload section side images
             const processedSections = await Promise.all(
                 newBlog.sections.map(async (sec) => {
                     let sideImageUrl = sec.sideImageUrl || '';
@@ -116,7 +124,7 @@ const Blogs = () => {
             const payload = {
                 title: newBlog.title,
                 slug,
-                content: newBlog.content,        // legacy field
+                content: newBlog.content,
                 imageUrl: finalImageUrl,
                 sections: processedSections,
                 metaTitle: newBlog.metaTitle,
@@ -128,12 +136,12 @@ const Blogs = () => {
             if (isEditing) {
                 await updateDoc(doc(db, 'blogs', editingId), payload);
             } else {
-                if (!newBlog.imageFile) { alert("Please select a cover image."); setUploading(false); return; }
+                if (!newBlog.imageFile && !newBlog.imageUrl) { alert("Please select a cover image."); setUploading(false); return; }
                 await addDoc(collection(db, 'blogs'), { ...payload, createdAt: new Date().toISOString(), status: 'published' });
             }
 
-            setNewBlog({ title: '', content: '', imageFile: null, imageUrl: '', sections: [emptySection()], metaTitle: '', metaDescription: '', metaKeywords: '' });
-            setShowForm(false); setIsEditing(false); setEditingId(null);
+            resetForm();
+            setShowForm(false);
         } catch (err) {
             console.error(err);
             alert("Failed to save blog.");
@@ -148,192 +156,153 @@ const Blogs = () => {
     };
 
     return (
-        <div className="blogs-page">
-            <div className="page-header">
-                <div className="header-info">
-                    <h1>Blog Management</h1>
-                    <p>Create rich articles with sub‑headings, passages & side images.</p>
+        <div className="Blogs-blogs-admin">
+            <div className="Blogs-page-header">
+                <div className="Blogs-header-info">
+                    <h1>Szen Blogs Portal</h1>
+                    <p>Manage cinematic blog content and SEO metadata for the users website.</p>
                 </div>
-                <button
-                    className={`add-blog-btn ${showForm ? 'cancel' : ''}`}
-                    onClick={() => {
-                        setShowForm(!showForm);
-                        if (showForm) { setIsEditing(false); setEditingId(null); setNewBlog({ title: '', content: '', imageFile: null, imageUrl: '', sections: [emptySection()], metaTitle: '', metaDescription: '', metaKeywords: '' }); }
-                    }}
-                    disabled={uploading}
+                <button 
+                    className={`Blogs-add-blog-trigger ${showForm ? 'Blogs-active' : ''}`}
+                    onClick={() => { setShowForm(!showForm); resetForm(); }}
                 >
-                    {showForm ? 'Cancel' : <><Plus size={18} /> Compose New Blog</>}
+                    {showForm ? <><X size={18} /> Cancel</> : <><Plus size={18} /> Create New Blog</>}
                 </button>
             </div>
 
             {showForm && (
-                <div className="admin-card blog-form-card">
-                    <form onSubmit={handleSave} className="blog-form">
-                        <h2 className="form-title">{isEditing ? 'Edit Blog Post' : 'Create New Post'}</h2>
-
-                        {/* Title */}
-                        <div className="form-group">
-                            <label>Main Title (Headline)</label>
-                            <input
-                                placeholder="Enter a catchy headline..."
-                                value={newBlog.title}
-                                onChange={e => setNewBlog({ ...newBlog, title: e.target.value })}
-                                required
-                            />
-                        </div>
-                        
-                        {/* SEO Section */}
-                        <div className="form-section-divider">SEO Optimization</div>
-                        <div className="seo-form-grid">
-                            <div className="form-group">
-                                <label>Meta Title (Browser Tab Title)</label>
-                                <input
-                                    placeholder="Enter SEO title..."
-                                    value={newBlog.metaTitle}
-                                    onChange={e => setNewBlog({ ...newBlog, metaTitle: e.target.value })}
-                                />
-                            </div>
-                            <div className="form-group">
-                                <label>Meta Description</label>
-                                <textarea
-                                    placeholder="Short summary for search results..."
-                                    value={newBlog.metaDescription}
-                                    onChange={e => setNewBlog({ ...newBlog, metaDescription: e.target.value })}
-                                    rows={2}
-                                />
-                            </div>
-                            <div className="form-group">
-                                <label>Keywords (Comma separated)</label>
-                                <input
-                                    placeholder="pg, bangalore, shared living, stayzen..."
-                                    value={newBlog.metaKeywords}
-                                    onChange={e => setNewBlog({ ...newBlog, metaKeywords: e.target.value })}
-                                />
-                            </div>
-                        </div>
-                        <div className="form-section-divider">Article Content</div>
-
-                        {/* Cover Image */}
-                        <div className="form-group">
-                            <label>Cover Image {isEditing && '(Leave empty to keep current)'}</label>
-                            <div className="file-input-wrapper">
-                                <input type="file" id="blog-image" accept="image/*" onChange={handleImageChange} required={!isEditing} />
-                                <label htmlFor="blog-image" className="file-label">
-                                    <ImageIcon size={20} />
-                                    {newBlog.imageFile ? newBlog.imageFile.name : (isEditing ? 'Change cover...' : 'Choose cover image...')}
-                                </label>
-                            </div>
-                            {isEditing && !newBlog.imageFile && newBlog.imageUrl && (
-                                <div className="current-img-preview">
-                                    <img src={newBlog.imageUrl} alt="Current" />
-                                    <span>Current cover</span>
+                <div className="Blogs-blog-form-card">
+                    <form onSubmit={handleSave}>
+                        <div className="Blogs-form-grid">
+                            <div className="Blogs-form-section">
+                                <div className="Blogs-section-header"><BookOpen size={18} /> <h3>Basic Information</h3></div>
+                                <div className="Blogs-field">
+                                    <label>Blog Title</label>
+                                    <input 
+                                        type="text" 
+                                        required 
+                                        value={newBlog.title} 
+                                        onChange={e => setNewBlog({...newBlog, title: e.target.value})} 
+                                        placeholder="Enter blog title..."
+                                    />
                                 </div>
-                            )}
+                                <div className="Blogs-field">
+                                    <label>Cover Image</label>
+                                    <div className="Blogs-image-upload-box">
+                                        <input type="file" id="coverImage" hidden onChange={handleImageChange} accept="image/*" />
+                                        <label htmlFor="coverImage" className="Blogs-upload-label">
+                                            {newBlog.imageFile ? <span className="Blogs-file-name">{newBlog.imageFile.name}</span> : 
+                                             newBlog.imageUrl ? <img src={newBlog.imageUrl} alt="preview" className="Blogs-upload-preview" /> :
+                                             <><ImageIcon size={24} /> <span>Upload Cover Image</span></>}
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="Blogs-form-section">
+                                <div className="Blogs-section-header"><PlusCircle size={18} /> <h3>SEO & Meta</h3></div>
+                                <div className="Blogs-field">
+                                    <label>Meta Title</label>
+                                    <input type="text" value={newBlog.metaTitle} onChange={e => setNewBlog({...newBlog, metaTitle: e.target.value})} placeholder="SEO Title..." />
+                                </div>
+                                <div className="Blogs-field">
+                                    <label>Meta Keywords</label>
+                                    <input type="text" value={newBlog.metaKeywords} onChange={e => setNewBlog({...newBlog, metaKeywords: e.target.value})} placeholder="Keywords (comma separated)..." />
+                                </div>
+                                <div className="Blogs-field">
+                                    <label>Meta Description</label>
+                                    <textarea value={newBlog.metaDescription} onChange={e => setNewBlog({...newBlog, metaDescription: e.target.value})} placeholder="Brief SEO description..." rows={2} />
+                                </div>
+                            </div>
                         </div>
 
-                        {/* Sections */}
-                        <div className="form-group">
-                            <label style={{ fontSize: '15px', fontWeight: 700, marginBottom: '12px', display: 'block' }}>
-                                Blog Sections
-                            </label>
-                            {newBlog.sections.map((sec, idx) => (
-                                <div key={idx} className="blog-section-block">
-                                    <div className="section-block-header">
-                                        <span>Section {idx + 1}</span>
-                                        {newBlog.sections.length > 1 && (
-                                            <button type="button" className="remove-section-btn" onClick={() => removeSection(idx)}>
-                                                <X size={16} /> Remove
-                                            </button>
-                                        )}
-                                    </div>
+                        <div className="Blogs-form-section Blogs-full-width">
+                            <div className="Blogs-section-header">
+                                <BookOpen size={18} /> 
+                                <h3>Blog Content Sections</h3>
+                                <button type="button" className="Blogs-add-sec-btn" onClick={addSection}><PlusCircle size={14} /> Add Section</button>
+                            </div>
 
-                                    <div className="form-group">
-                                        <label>Sub Heading</label>
-                                        <input
-                                            placeholder="e.g. Why Location Matters"
-                                            value={sec.subHeading}
-                                            onChange={e => updateSection(idx, 'subHeading', e.target.value)}
-                                        />
-                                    </div>
-
-                                    <div className="form-group">
-                                        <label>Passage / Text</label>
-                                        <textarea
-                                            placeholder="Write the body text for this section..."
-                                            value={sec.passage}
-                                            onChange={e => updateSection(idx, 'passage', e.target.value)}
-                                            rows={5}
-                                        />
-                                    </div>
-
-                                    <div className="form-group">
-                                        <label>Side Image (optional)</label>
-                                        <div className="file-input-wrapper">
-                                            <input
-                                                type="file"
-                                                id={`sec-img-${idx}`}
-                                                accept="image/*"
-                                                onChange={e => updateSection(idx, 'sideImageFile', e.target.files[0])}
-                                            />
-                                            <label htmlFor={`sec-img-${idx}`} className="file-label">
-                                                <ImageIcon size={18} />
-                                                {sec.sideImageFile ? sec.sideImageFile.name : 'Choose side image...'}
-                                            </label>
+                            <div className="Blogs-sections-stack">
+                                {newBlog.sections.map((sec, idx) => (
+                                    <div key={idx} className="Blogs-section-editor-card">
+                                        <div className="Blogs-editor-header">
+                                            <span>Section {idx + 1}</span>
+                                            <button type="button" className="Blogs-remove-sec" onClick={() => removeSection(idx)}><Trash2 size={14} /></button>
                                         </div>
-                                        {sec.sideImageUrl && !sec.sideImageFile && (
-                                            <div className="current-img-preview">
-                                                <img src={sec.sideImageUrl} alt="side" />
-                                                <span>Current side image</span>
+                                        <div className="Blogs-editor-body">
+                                            <div className="Blogs-editor-left">
+                                                <input 
+                                                    type="text" 
+                                                    value={sec.subHeading} 
+                                                    onChange={e => updateSection(idx, 'subHeading', e.target.value)} 
+                                                    placeholder="Sub-heading..." 
+                                                />
+                                                <textarea 
+                                                    value={sec.passage} 
+                                                    onChange={e => updateSection(idx, 'passage', e.target.value)} 
+                                                    placeholder="Write section content..." 
+                                                    rows={4}
+                                                />
                                             </div>
-                                        )}
+                                            <div className="Blogs-editor-right">
+                                                <input 
+                                                    type="file" 
+                                                    id={`secImg-${idx}`} 
+                                                    hidden 
+                                                    onChange={e => updateSection(idx, 'sideImageFile', e.target.files[0])} 
+                                                    accept="image/*" 
+                                                />
+                                                <label htmlFor={`secImg-${idx}`} className="Blogs-sec-img-box">
+                                                    {sec.sideImageFile ? <span className="Blogs-file-info">Selected</span> : 
+                                                     sec.sideImageUrl ? <img src={sec.sideImageUrl} alt="sec preview" className="Blogs-sec-preview" /> :
+                                                     <><ImageIcon size={18} /> <span>Side Image</span></>}
+                                                </label>
+                                            </div>
+                                        </div>
                                     </div>
-                                </div>
-                            ))}
+                                ))}
+                            </div>
+                        </div>
 
-                            <button type="button" className="add-section-btn" onClick={addSection}>
-                                <PlusCircle size={18} /> Add Another Section
+                        <div className="Blogs-form-actions">
+                            <button type="submit" className="Blogs-submit-blog-btn" disabled={uploading}>
+                                {uploading ? <><Loader2 size={18} className="Blogs-spin" /> Saving...</> : 
+                                 isEditing ? 'Update Blog' : 'Publish Blog'}
                             </button>
                         </div>
-
-                        <button type="submit" className="save-blog-btn" disabled={uploading}>
-                            {uploading ? <><Loader2 className="spinning" size={18} /> Saving...</> : (isEditing ? 'Update Post' : 'Publish Blog')}
-                        </button>
                     </form>
                 </div>
             )}
 
-            <div className="blogs-grid">
+            <div className="Blogs-blogs-list-grid">
                 {loading ? (
-                    <div className="loading-state"><Loader2 className="spinning" /><span>Fetching blogs...</span></div>
+                    <div className="Blogs-blog-loader">
+                        <Loader2 size={40} className="Blogs-spin" />
+                        <p>Syncing Blogs...</p>
+                    </div>
                 ) : blogs.length > 0 ? (
-                    blogs.map(blog => (
-                        <div key={blog.id} className="blog-admin-card">
-                            <div className="blog-card-image">
+                    blogs.map((blog) => (
+                        <div key={blog.id} className="Blogs-blog-card">
+                            <div className="Blogs-card-image">
                                 <img src={blog.imageUrl} alt={blog.title} />
-                                <div className="card-actions">
-                                    <button onClick={() => handleEdit(blog)} className="blog-edit-btn" title="Edit"><Edit2 size={16} /></button>
-                                    <button onClick={() => handleDelete(blog.id)} className="blog-delete-btn" title="Delete"><Trash2 size={16} /></button>
+                                <div className="Blogs-card-overlay">
+                                    <button className="Blogs-edit-icon" onClick={() => handleEdit(blog)}><Edit2 size={18} /></button>
+                                    <button className="Blogs-delete-icon" onClick={() => handleDelete(blog.id)}><Trash2 size={18} /></button>
                                 </div>
                             </div>
-                            <div className="blog-card-content">
-                                <div className="blog-meta">
-                                    <span className="blog-date">{new Date(blog.createdAt).toLocaleDateString()}</span>
-                                    <span className="blog-status-pill">Published</span>
-                                </div>
-                                <h3 className="blog-title">{blog.title}</h3>
-                                <p className="blog-excerpt">
-                                    {blog.sections?.[0]?.passage
-                                        ? blog.sections[0].passage.substring(0, 100) + '...'
-                                        : (blog.content || '').substring(0, 100) + '...'}
-                                </p>
-                                <div className="blog-card-footer">
-                                    <span className="read-info"><BookOpen size={14} /> {blog.sections?.length || 1} section{blog.sections?.length !== 1 ? 's' : ''}</span>
-                                </div>
+                            <div className="Blogs-card-content">
+                                <span className="Blogs-blog-date">{blog.createdAt ? new Date(blog.createdAt).toLocaleDateString() : 'Draft'}</span>
+                                <h3>{blog.title}</h3>
+                                <p>{blog.metaDescription || 'No description provided.'}</p>
                             </div>
                         </div>
                     ))
                 ) : (
-                    <div className="empty-state"><BookOpen size={48} /><p>No blogs yet. Create your first rich article!</p></div>
+                    <div className="Blogs-empty-state">
+                        <BookOpen size={48} />
+                        <p>No blogs found. Start by creating one!</p>
+                    </div>
                 )}
             </div>
         </div>

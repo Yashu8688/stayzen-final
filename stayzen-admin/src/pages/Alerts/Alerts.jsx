@@ -39,28 +39,28 @@ const Alerts = () => {
     };
 
     return (
-        <div className="alerts-page">
-            <div className="page-header">
+        <div className="Alerts-alerts-page">
+            <div className="Alerts-page-header">
                 <h1>Alerts & Complaints</h1>
                 <p>Stay updated with pending approvals and user reported issues.</p>
             </div>
 
-            <div className="alerts-grid">
+            <div className="Alerts-alerts-grid">
                 {loading ? (
-                    <div className="loading-state">Loading alerts...</div>
+                    <div className="Alerts-loading-state">Loading alerts...</div>
                 ) : alerts.length > 0 ? (
                     alerts.map(alert => (
-                        <div key={alert.id} className={`alert-card priority-${alert.type === 'NEW_PROPERTY' ? 'high' : 'medium'}`}>
-                            <div className="alert-badge">{alert.type === 'NEW_PROPERTY' ? 'Approval' : 'Info'}</div>
-                            <p className="alert-msg">{alert.message || alert.title}</p>
-                            <div className="alert-footer">
-                                <span className="alert-date">{alert.date}</span>
-                                <button onClick={() => handleResolve(alert.id)} className="resolve-btn">Mark as Resolved</button>
+                        <div key={alert.id} className={`Alerts-alert-card Alerts-priority-${alert.type === 'NEW_PROPERTY' ? 'high' : 'medium'}`}>
+                            <div className="Alerts-alert-badge">{alert.type === 'NEW_PROPERTY' ? 'Approval' : 'Info'}</div>
+                            <p className="Alerts-alert-msg">{alert.message || alert.title}</p>
+                            <div className="Alerts-alert-footer">
+                                <span className="Alerts-alert-date">{alert.date}</span>
+                                <button onClick={() => handleResolve(alert.id)} className="Alerts-resolve-btn">Mark as Resolved</button>
                             </div>
                         </div>
                     ))
                 ) : (
-                    <div className="empty-state">No active alerts. All clear!</div>
+                    <div className="Alerts-empty-state">No active alerts. All clear!</div>
                 )}
             </div>
         </div>

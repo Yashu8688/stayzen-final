@@ -81,7 +81,6 @@ const Users = () => {
                 'bankDetails.verifiedAt': new Date().toISOString()
             });
             setSelectedBankUser(null);
-            // In a real app, this might trigger a cloud function to create a Razorpay Linked Account
         } catch (error) {
             console.error("Error verifying bank:", error);
         }
@@ -91,6 +90,7 @@ const Users = () => {
         const newRole = user.role === 'manager' ? 'user' : 'manager';
         try {
             await updateDoc(doc(db, 'users', user.id), { role: newRole });
+            setUsers(users.map(u => u.id === user.id ? { ...u, role: newRole } : u));
         } catch (error) {
             console.error("Error updating role:", error);
         }
@@ -100,33 +100,34 @@ const Users = () => {
         const newStatus = user.status === 'Approved' ? 'Pending' : 'Approved';
         try {
             await updateDoc(doc(db, 'users', user.id), { status: newStatus });
+            setUsers(users.map(u => u.id === user.id ? { ...u, status: newStatus } : u));
         } catch (error) {
             console.error("Error updating status:", error);
         }
     };
 
-    const handleDeleteUser = async (id) => {
-        if (window.confirm("Are you sure you want to delete this user? This action cannot be undone.")) {
-            try {
-                await deleteDoc(doc(db, 'users', id));
-            } catch (error) {
-                console.error("Error deleting user:", error);
-            }
+    const handleDeleteUser = async (userId) => {
+        if (!window.confirm("Purge this user record permanently?")) return;
+        try {
+            await deleteDoc(doc(db, 'users', userId));
+            setUsers(users.filter(u => u.id !== userId));
+        } catch (error) {
+            console.error("Error deleting user:", error);
         }
     };
 
     return (
-        <div className="users-page">
-            <div className="page-header">
-                <div className="header-info">
-                    <h1>User Management</h1>
-                    <p>Manage app users, managers, and bank verifications.</p>
+        <div className="Users-users-admin">
+            <div className="Users-page-header">
+                <div className="Users-header-info">
+                    <h1>Identity & Access</h1>
+                    <p>Manage system actors, permissions, and financial verification status.</p>
                 </div>
-                <div className="header-actions">
-                    <div className="search-bar">
+                <div className="Users-header-actions">
+                    <div className="Users-search-box">
                         <input
                             type="text"
-                            placeholder="Search by name or email..."
+                            placeholder="Find user by name or email..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                         />
@@ -134,86 +135,129 @@ const Users = () => {
                 </div>
             </div>
 
-            <div className="filter-tabs">
-                <button className={filterRole === 'all' ? 'active' : ''} onClick={() => setFilterRole('all')}>All ({users.length})</button>
-                <button className={filterRole === 'Pending' ? 'active' : ''} onClick={() => setFilterRole('Pending')}>Pending Status</button>
-                <button className={filterRole === 'manager' ? 'active' : ''} onClick={() => setFilterRole('manager')}>Managers</button>
-                <button className={filterRole === 'user' ? 'active' : ''} onClick={() => setFilterRole('user')}>Customers</button>
+            <div className="Users-filter-bar">
+                {['all', 'manager', 'user', 'Pending'].map(f => (
+                    <button
+                        key={f}
+                        className={`Users-filter-btn ${filterRole === f ? 'Users-active' : ''}`}
+                        onClick={() => setFilterRole(f)}
+                    >
+                        {f.charAt(0).toUpperCase() + f.slice(1)}
+                    </button>
+                ))}
             </div>
 
-            <div className="users-table-container">
-                {loading ? (
-                    <div className="loading-state">Loading users...</div>
-                ) : (
-                    <table className="users-table">
+            <div className="Users-users-table-card">
+                <div className="Users-table-responsive">
+                    <table className="Users-users-table">
                         <thead>
                             <tr>
-                                <th>Name</th>
-                                <th>Email</th>
+                                <th>Actor Identity</th>
                                 <th>Role</th>
-                                 <th>Status</th>
-                                <th>Actions</th>
+                                <th>Account Status</th>
+                                <th>Bank Verification</th>
+                                <th className="Users-text-right">Orchestration</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {filteredUsers.map(user => (
-                                <tr key={user.id}>
-                                    <td>
-                                        <div className="user-info-cell">
-                                            <div className="user-avatar" style={{ backgroundColor: user.role === 'manager' ? '#e1f5fe' : '#f0fdf4' }}>
-                                                {(user.fullName || user.name || 'U').charAt(0).toUpperCase()}
+                            {loading ? (
+                                <tr><td colSpan="5" className="Users-loading-cell">Synchronizing profiles...</td></tr>
+                            ) : filteredUsers.length > 0 ? (
+                                filteredUsers.map((user) => (
+                                    <tr key={user.id}>
+                                        <td>
+                                            <div className="Users-user-cell">
+                                                <div className="Users-u-avatar">{user.fullName?.charAt(0) || user.name?.charAt(0) || 'U'}</div>
+                                                <div className="Users-u-info">
+                                                    <span className="Users-u-name">{user.fullName || user.name || 'Anonymous'}</span>
+                                                    <span className="Users-u-email">{user.email}</span>
+                                                </div>
                                             </div>
-                                            <span className="user-name">{user.fullName || user.name || 'N/A'}</span>
-                                        </div>
-                                    </td>
-                                    <td>{user.email || 'N/A'}</td>
-                                    <td>
-                                        <span className={`role-badge ${user.role || 'user'}`}>
-                                            {user.role || 'user'}
-                                        </span>
-                                    </td>
-                                    <td>
-                                        <span className={`status-pill ${user.status?.toLowerCase() || 'approved'}`}>
-                                            {user.status || 'Approved'}
-                                        </span>
-                                    </td>
-                                    <td className="actions-cell">
-                                        <button
-                                            onClick={() => handleToggleManager(user)}
-                                            className={`action-btn ${user.role === 'manager' ? 'demote' : 'promote'}`}
-                                            title={user.role === 'manager' ? 'Make Customer' : 'Make Manager'}
-                                        >
-                                            {user.role === 'manager' ? <UserX size={15} /> : <UserCheck size={15} />}
-                                        </button>
-                                        <button
-                                            onClick={() => handleToggleStatus(user)}
-                                            className={`action-btn status ${user.status === 'Approved' ? 'revoke' : 'approve'}`}
-                                            title={user.status === 'Approved' ? 'Revoke Access' : 'Approve User'}
-                                        >
-                                            {user.status === 'Approved' ? <ShieldOff size={15} /> : <ShieldCheck size={15} />}
-                                        </button>
-
-                                        <button onClick={() => handleDeleteUser(user.id)} className="action-btn delete" title="Delete User">
-                                            <Trash2 size={15} />
-                                        </button>
-                                    </td>
-                                </tr>
-                            ))}
+                                        </td>
+                                        <td>
+                                            <span className={`Users-role-badge Users-${user.role || 'user'}`}>
+                                                {user.role === 'manager' ? <ShieldCheck size={12} /> : <ShieldOff size={12} />}
+                                                {user.role || 'user'}
+                                            </span>
+                                        </td>
+                                        <td>
+                                            <span className={`Users-status-badge Users-${(user.status || 'Pending').toLowerCase()}`}>
+                                                {user.status || 'Pending'}
+                                            </span>
+                                        </td>
+                                        <td>
+                                            {user.bankDetails ? (
+                                                <button 
+                                                    className={`Users-bank-status-btn ${user.bankDetails.verified ? 'Users-verified' : 'Users-unverified'}`}
+                                                    onClick={() => setSelectedBankUser(user)}
+                                                >
+                                                    <Landmark size={14} />
+                                                    {user.bankDetails.verified ? 'Verified' : 'Review Details'}
+                                                </button>
+                                            ) : (
+                                                <span className="Users-no-bank">Not Linked</span>
+                                            )}
+                                        </td>
+                                        <td className="Users-text-right">
+                                            <div className="Users-action-group">
+                                                <button className="Users-btn-icon" onClick={() => handleToggleManager(user)} title="Toggle Role">
+                                                    <ShieldCheck size={16} />
+                                                </button>
+                                                <button className="Users-btn-icon" onClick={() => handleToggleStatus(user)} title="Toggle Status">
+                                                    {user.status === 'Approved' ? <UserX size={16} /> : <UserCheck size={16} />}
+                                                </button>
+                                                <button className="Users-btn-icon Users-danger" onClick={() => handleDeleteUser(user.id)} title="Purge Record">
+                                                    <Trash2 size={16} />
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))
+                            ) : (
+                                <tr><td colSpan="5" className="Users-empty-cell">No actors found matching criteria.</td></tr>
+                            )}
                         </tbody>
                     </table>
-                )}
+                </div>
 
-                {hasMore && !loading && (
-                    <div className="pagination-footer">
-                        <button className="load-more-btn" onClick={fetchMoreUsers} disabled={isMoreLoading}>
-                            {isMoreLoading ? 'Loading...' : 'Load More Users'}
+                {hasMore && (
+                    <div className="Users-load-more-wrap">
+                        <button 
+                            className="Users-load-more-btn" 
+                            onClick={fetchMoreUsers} 
+                            disabled={isMoreLoading}
+                        >
+                            {isMoreLoading ? 'Loading Actors...' : 'Load More Identities'}
                         </button>
                     </div>
                 )}
-                {!loading && filteredUsers.length === 0 && (
-                    <div className="empty-state">No users matching your criteria.</div>
-                )}
             </div>
+
+            {selectedBankUser && (
+                <div className="Users-bank-modal-overlay">
+                    <div className="Users-bank-modal">
+                        <div className="Users-modal-header">
+                            <h3>Financial Identity Verification</h3>
+                            <button className="Users-close-modal" onClick={() => setSelectedBankUser(null)}>×</button>
+                        </div>
+                        <div className="Users-modal-body">
+                            <div className="Users-bank-data-grid">
+                                <div className="Users-data-item"><label>Account Holder</label><p>{selectedBankUser.bankDetails?.accountHolderName}</p></div>
+                                <div className="Users-data-item"><label>Bank Name</label><p>{selectedBankUser.bankDetails?.bankName}</p></div>
+                                <div className="Users-data-item"><label>Account Number</label><p className="Users-mono">{selectedBankUser.bankDetails?.accountNumber}</p></div>
+                                <div className="Users-data-item"><label>IFSC Code</label><p className="Users-mono">{selectedBankUser.bankDetails?.ifscCode}</p></div>
+                            </div>
+                        </div>
+                        <div className="Users-modal-footer">
+                            {!selectedBankUser.bankDetails?.verified && (
+                                <button className="Users-btn-verify" onClick={() => handleVerifyBank(selectedBankUser.id)}>
+                                    Approve & Authenticate
+                                </button>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

@@ -1,6 +1,6 @@
 {
     "hosting": {
-        "site": "stayzen-vendors",
+        "target": "vendor",
         "public": "dist",
         "ignore": [
             "firebase.json",

@@ -6,8 +6,8 @@
     --primary-soft: #f0fdfa;
     --primary-gradient: linear-gradient(135deg, #1aa79c 0%, #0d9488 100%);
 
-    --bg-main: #f1f5f9;
-    /* Slightly darker than f8fafc to make cards pop */
+    --bg-main: #f8fafc;
+    /* Premium soft tint to replace plain white */
     --bg-card: #ffffff;
     --bg-side: #ffffff;
 

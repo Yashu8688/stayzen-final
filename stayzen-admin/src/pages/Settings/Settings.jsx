@@ -161,38 +161,38 @@ const Settings = () => {
     };
 
     return (
-        <div className="settings-page">
-            <div className="page-header">
+        <div className="Settings-settings-page">
+            <div className="Settings-page-header">
                 <h1>Platform Settings</h1>
                 <p>Manage commissions, banners, FAQs, legal content, and notification preferences.</p>
             </div>
 
-            <div className="settings-container">
-                <aside className="settings-sidebar">
-                    <button className={activeTab === 'payouts' ? 'active' : ''} onClick={() => setActiveTab('payouts')}>Payouts & Commission</button>
-                    <button className={activeTab === 'banners' ? 'active' : ''} onClick={() => setActiveTab('banners')}>Homepage Banners</button>
-                    <button className={activeTab === 'faq' ? 'active' : ''} onClick={() => setActiveTab('faq')}>FAQs</button>
-                    <button className={activeTab === 'legal' ? 'active' : ''} onClick={() => setActiveTab('legal')}>Terms & Privacy</button>
-                    <button className={activeTab === 'notifications' ? 'active' : ''} onClick={() => setActiveTab('notifications')}>App Notifications</button>
+            <div className="Settings-settings-container">
+                <aside className="Settings-settings-sidebar">
+                    <button className={activeTab === 'payouts' ? 'Settings-active' : ''} onClick={() => setActiveTab('payouts')}>Payouts & Commission</button>
+                    <button className={activeTab === 'banners' ? 'Settings-active' : ''} onClick={() => setActiveTab('banners')}>Homepage Banners</button>
+                    <button className={activeTab === 'faq' ? 'Settings-active' : ''} onClick={() => setActiveTab('faq')}>FAQs</button>
+                    <button className={activeTab === 'legal' ? 'Settings-active' : ''} onClick={() => setActiveTab('legal')}>Terms & Privacy</button>
+                    <button className={activeTab === 'notifications' ? 'Settings-active' : ''} onClick={() => setActiveTab('notifications')}>App Notifications</button>
                 </aside>
 
-                <div className="settings-content">
+                <div className="Settings-settings-content">
 
                     {/* ─── PAYOUTS ─── */}
                     {activeTab === 'payouts' && (
-                        <div className="cms-section">
-                            <div className="section-head">
+                        <div className="Settings-cms-section">
+                            <div className="Settings-section-head">
                                 <CreditCard color="#45A194" />
                                 <h3>Payouts & Commissions</h3>
                             </div>
-                            <p className="section-desc">Define the global default split ratio for every check-in settlement. Per-property commissions can be overridden in the Properties page.</p>
+                            <p className="Settings-section-desc">Define the global default split ratio for every check-in settlement. Per-property commissions can be overridden in the Properties page.</p>
 
-                            {isLoading ? <div className="loading-state">Loading...</div> : (
+                            {isLoading ? <div className="Settings-loading-state">Loading...</div> : (
                                 <>
-                                    <div className="commission-grid">
-                                        <div className="commission-box">
-                                            <div className="box-label">ADMIN COMMISSION (%)</div>
-                                            <div className="perc-input-wrap">
+                                    <div className="Settings-commission-grid">
+                                        <div className="Settings-commission-box">
+                                            <div className="Settings-box-label">ADMIN COMMISSION (%)</div>
+                                            <div className="Settings-perc-input-wrap">
                                                 <Percent size={18} />
                                                 <input
                                                     type="number"
@@ -204,31 +204,31 @@ const Settings = () => {
                                                     }}
                                                 />
                                             </div>
-                                            <span className="helper">Percentage that goes to StayZen platform.</span>
+                                            <span className="Settings-helper">Percentage that goes to StayZen platform.</span>
                                         </div>
-                                        <div className="commission-box vendor">
-                                            <div className="box-label">VENDOR EARNINGS (%)</div>
-                                            <div className="perc-input-wrap">
+                                        <div className="Settings-commission-box Settings-vendor">
+                                            <div className="Settings-box-label">VENDOR EARNINGS (%)</div>
+                                            <div className="Settings-perc-input-wrap">
                                                 <Percent size={18} />
                                                 <input type="number" disabled value={commissions.vendorShare} />
                                             </div>
-                                            <span className="helper">Calculated automatically (100 - Admin %).</span>
+                                            <span className="Settings-helper">Calculated automatically (100 - Admin %).</span>
                                         </div>
                                     </div>
 
-                                    <div className="split-visualizer">
-                                        <div className="split-labels">
+                                    <div className="Settings-split-visualizer">
+                                        <div className="Settings-split-labels">
                                             <span>WE GET: {commissions.adminCommission}%</span>
                                             <span>VENDOR GETS: {commissions.vendorShare}%</span>
                                         </div>
-                                        <div className="split-bar-preview">
-                                            <div className="admin-bar" style={{ width: `${commissions.adminCommission}%` }}></div>
-                                            <div className="vendor-bar" style={{ width: `${commissions.vendorShare}%` }}></div>
+                                        <div className="Settings-split-bar-preview">
+                                            <div className="Settings-admin-bar" style={{ width: `${commissions.adminCommission}%` }}></div>
+                                            <div className="Settings-vendor-bar" style={{ width: `${commissions.vendorShare}%` }}></div>
                                         </div>
                                     </div>
 
-                                    <button className="save-settings-btn" onClick={handleSavePayouts} disabled={isSaving}>
-                                        {isSaving ? <RefreshCw className="spin" size={20} /> : <Save size={20} />}
+                                    <button className="Settings-save-settings-btn" onClick={handleSavePayouts} disabled={isSaving}>
+                                        {isSaving ? <RefreshCw className="Settings-spin" size={20} /> : <Save size={20} />}
                                         {isSaving ? 'UPDATING...' : 'SAVE SETTINGS'}
                                     </button>
                                 </>
@@ -238,16 +238,16 @@ const Settings = () => {
 
                     {/* ─── BANNERS ─── */}
                     {activeTab === 'banners' && (
-                        <div className="cms-section">
-                            <div className="section-head">
+                        <div className="Settings-cms-section">
+                            <div className="Settings-section-head">
                                 <ImageIcon color="#45A194" />
                                 <h3>Homepage Banners</h3>
                             </div>
-                            <p className="section-desc">Upload images that appear as banners/carousels on the users app homepage.</p>
+                            <p className="Settings-section-desc">Upload images that appear as banners/carousels on the users app homepage.</p>
 
-                            <div className="banner-upload-zone">
-                                <label htmlFor="banner-upload" className={`banner-upload-label ${bannerUploading ? 'uploading' : ''}`}>
-                                    {bannerUploading ? <><Loader2 className="spinning" size={24} /> Uploading...</> : <><ImageIcon size={24} /> + Upload New Banner</>}
+                            <div className="Settings-banner-upload-zone">
+                                <label htmlFor="banner-upload" className={`Settings-banner-upload-label ${bannerUploading ? 'Settings-uploading' : ''}`}>
+                                    {bannerUploading ? <><Loader2 className="Settings-spinning" size={24} /> Uploading...</> : <><ImageIcon size={24} /> + Upload New Banner</>}
                                 </label>
                                 <input
                                     id="banner-upload"
@@ -259,15 +259,15 @@ const Settings = () => {
                                 />
                             </div>
 
-                            <div className="banner-grid">
+                            <div className="Settings-banner-grid">
                                 {banners.length === 0 ? (
-                                    <div className="empty-state">No banners uploaded yet.</div>
+                                    <div className="Settings-empty-state">No banners uploaded yet.</div>
                                 ) : banners.map(b => (
-                                    <div key={b.id} className="banner-item">
-                                        <img src={b.url} alt={b.name} className="banner-preview-img" />
-                                        <div className="banner-item-footer">
-                                            <span className="banner-name">{b.name}</span>
-                                            <button className="del-banner" onClick={() => handleDeleteBanner(b)}>
+                                    <div key={b.id} className="Settings-banner-item">
+                                        <img src={b.url} alt={b.name} className="Settings-banner-preview-img" />
+                                        <div className="Settings-banner-item-footer">
+                                            <span className="Settings-banner-name">{b.name}</span>
+                                            <button className="Settings-del-banner" onClick={() => handleDeleteBanner(b)}>
                                                 <Trash2 size={14} />
                                             </button>
                                         </div>
@@ -279,20 +279,20 @@ const Settings = () => {
 
                     {/* ─── FAQs ─── */}
                     {activeTab === 'faq' && (
-                        <div className="cms-section">
-                            <div className="section-head-row">
-                                <div className="section-head">
+                        <div className="Settings-cms-section">
+                            <div className="Settings-section-head-row">
+                                <div className="Settings-section-head">
                                     <FileText color="#45A194" />
                                     <h3>FAQs Management</h3>
                                 </div>
-                                <button className="add-btn" onClick={() => setShowFaqForm(!showFaqForm)}>
+                                <button className="Settings-add-btn" onClick={() => setShowFaqForm(!showFaqForm)}>
                                     {showFaqForm ? 'Cancel' : <><Plus size={16} /> Add FAQ</>}
                                 </button>
                             </div>
-                            <p className="section-desc">These FAQs appear in the Help Center of the user and vendor apps.</p>
+                            <p className="Settings-section-desc">These FAQs appear in the Help Center of the user and vendor apps.</p>
 
                             {showFaqForm && (
-                                <form className="faq-form" onSubmit={handleAddFaq}>
+                                <form className="Settings-faq-form" onSubmit={handleAddFaq}>
                                     <input
                                         placeholder="Question (e.g. How to register as a host?)"
                                         value={faqForm.question}
@@ -306,26 +306,26 @@ const Settings = () => {
                                         required
                                         rows={4}
                                     />
-                                    <button type="submit" className="save-btn">Save FAQ</button>
+                                    <button type="submit" className="Settings-save-btn">Save FAQ</button>
                                 </form>
                             )}
 
-                            <div className="faq-list">
+                            <div className="Settings-faq-list">
                                 {faqs.length === 0 ? (
-                                    <div className="empty-state">No FAQs added yet.</div>
+                                    <div className="Settings-empty-state">No FAQs added yet.</div>
                                 ) : faqs.map(faq => (
-                                    <div key={faq.id} className="faq-item">
-                                        <div className="faq-header" onClick={() => setExpandedFaq(expandedFaq === faq.id ? null : faq.id)}>
+                                    <div key={faq.id} className="Settings-faq-item">
+                                        <div className="Settings-faq-header" onClick={() => setExpandedFaq(expandedFaq === faq.id ? null : faq.id)}>
                                             <h4>{faq.question}</h4>
-                                            <div className="faq-actions">
-                                                <button className="icon-btn delete" onClick={(e) => { e.stopPropagation(); handleDeleteFaq(faq.id); }}>
+                                            <div className="Settings-faq-actions">
+                                                <button className="Settings-icon-btn Settings-delete" onClick={(e) => { e.stopPropagation(); handleDeleteFaq(faq.id); }}>
                                                     <Trash2 size={14} />
                                                 </button>
                                                 {expandedFaq === faq.id ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                                             </div>
                                         </div>
                                         {expandedFaq === faq.id && (
-                                            <p className="faq-answer">{faq.answer}</p>
+                                            <p className="Settings-faq-answer">{faq.answer}</p>
                                         )}
                                     </div>
                                 ))}
@@ -335,14 +335,14 @@ const Settings = () => {
 
                     {/* ─── LEGAL ─── */}
                     {activeTab === 'legal' && (
-                        <div className="cms-section">
-                            <div className="section-head">
+                        <div className="Settings-cms-section">
+                            <div className="Settings-section-head">
                                 <FileText color="#45A194" />
                                 <h3>Legal Documents</h3>
                             </div>
-                            <p className="section-desc">These documents are displayed in the user and vendor apps under Terms & Privacy.</p>
+                            <p className="Settings-section-desc">These documents are displayed in the user and vendor apps under Terms & Privacy.</p>
 
-                            <div className="legal-editor">
+                            <div className="Settings-legal-editor">
                                 <label>Terms and Conditions</label>
                                 <textarea
                                     placeholder="Write Terms and Conditions here..."
@@ -351,7 +351,7 @@ const Settings = () => {
                                     rows={10}
                                 />
                             </div>
-                            <div className="legal-editor" style={{ marginTop: '20px' }}>
+                            <div className="Settings-legal-editor" style={{ marginTop: '20px' }}>
                                 <label>Privacy Policy</label>
                                 <textarea
                                     placeholder="Write Privacy Policy here..."
@@ -360,8 +360,8 @@ const Settings = () => {
                                     rows={10}
                                 />
                             </div>
-                            <button className="save-settings-btn" onClick={handleSaveLegal} disabled={legalSaving}>
-                                {legalSaving ? <RefreshCw className="spin" size={20} /> : <Save size={20} />}
+                            <button className="Settings-save-settings-btn" onClick={handleSaveLegal} disabled={legalSaving}>
+                                {legalSaving ? <RefreshCw className="Settings-spin" size={20} /> : <Save size={20} />}
                                 {legalSaving ? 'SAVING...' : 'SAVE LEGAL DOCS'}
                             </button>
                         </div>
@@ -369,39 +369,39 @@ const Settings = () => {
 
                     {/* ─── NOTIFICATIONS ─── */}
                     {activeTab === 'notifications' && (
-                        <div className="cms-section">
-                            <div className="section-head">
+                        <div className="Settings-cms-section">
+                            <div className="Settings-section-head">
                                 <Bell color="#45A194" />
                                 <h3>Admin Notification Preferences</h3>
                             </div>
-                            <p className="section-desc">Control which events trigger admin notifications in the dashboard.</p>
+                            <p className="Settings-section-desc">Control which events trigger admin notifications in the dashboard.</p>
 
-                            <div className="notif-list">
+                            <div className="Settings-notif-list">
                                 {[
                                     { key: 'bookingAlerts', label: 'New Booking Alerts', desc: 'Get notified when a new booking is made.' },
                                     { key: 'propertyAlerts', label: 'Property Submission Alerts', desc: 'Get notified when a vendor submits a new property.' },
                                     { key: 'paymentAlerts', label: 'Payment Settlement Alerts', desc: 'Get notified when a payment is processed or failed.' },
                                     { key: 'feedbackAlerts', label: 'User Feedback Alerts', desc: 'Get notified when a user submits a review or feedback.' },
                                 ].map(item => (
-                                    <div key={item.key} className="notif-row">
-                                        <div className="notif-info">
-                                            <span className="notif-label">{item.label}</span>
-                                            <span className="notif-desc">{item.desc}</span>
+                                    <div key={item.key} className="Settings-notif-row">
+                                        <div className="Settings-notif-info">
+                                            <span className="Settings-notif-label">{item.label}</span>
+                                            <span className="Settings-notif-desc">{item.desc}</span>
                                         </div>
-                                        <label className="toggle-switch">
+                                        <label className="Settings-toggle-switch">
                                             <input
                                                 type="checkbox"
                                                 checked={!!notifSettings[item.key]}
                                                 onChange={e => setNotifSettings({ ...notifSettings, [item.key]: e.target.checked })}
                                             />
-                                            <span className="toggle-slider"></span>
+                                            <span className="Settings-toggle-slider"></span>
                                         </label>
                                     </div>
                                 ))}
                             </div>
 
-                            <button className="save-settings-btn" onClick={handleSaveNotif} disabled={notifSaving}>
-                                {notifSaving ? <RefreshCw className="spin" size={20} /> : <Save size={20} />}
+                            <button className="Settings-save-settings-btn" onClick={handleSaveNotif} disabled={notifSaving}>
+                                {notifSaving ? <RefreshCw className="Settings-spin" size={20} /> : <Save size={20} />}
                                 {notifSaving ? 'SAVING...' : 'SAVE PREFERENCES'}
                             </button>
                         </div>

@@ -116,32 +116,32 @@ const Login = ({ onLogin }) => {
     };
 
     return (
-        <div className="login-container">
-            <div className="login-card">
-                <div className="login-header">
-                    <div className="logo-box">
-                        <img src={logoImg} alt="StayZen" className="login-logo" />
+        <div className="Login-login-container">
+            <div className="Login-login-card">
+                <div className="Login-login-header">
+                    <div className="Login-logo-box">
+                        <img src={logoImg} alt="StayZen" className="Login-login-logo" />
                     </div>
-                    <h1 className="brand-name">StayZen</h1>
-                    <p className="subtitle">{isForgotPassword ? 'Reset Admin Password' : 'Admin Control Panel'}</p>
+                    <h1 className="Login-brand-name">StayZen</h1>
+                    <p className="Login-subtitle">{isForgotPassword ? 'Reset Admin Password' : 'Admin Control Panel'}</p>
                 </div>
 
                 <form onSubmit={isForgotPassword ? handleForgotPassword : handleSubmit}>
                     {error && (
-                        <div className="status-message error-message">
+                        <div className="Login-status-message Login-error-message">
                             {error}
                         </div>
                     )}
 
                     {message && (
-                        <div className="status-message success-message">
+                        <div className="Login-status-message Login-success-message">
                             {message}
                         </div>
                     )}
 
-                    <div className="form-group">
+                    <div className="Login-form-group">
                         <label htmlFor="email">Email Address</label>
-                        <div className="input-wrapper">
+                        <div className="Login-input-wrapper">
                             <input
                                 type="email"
                                 id="email"
@@ -156,9 +156,9 @@ const Login = ({ onLogin }) => {
                     </div>
 
                     {!isForgotPassword && (
-                        <div className="form-group">
+                        <div className="Login-form-group">
                             <label htmlFor="password">Password</label>
-                            <div className="input-wrapper">
+                            <div className="Login-input-wrapper">
                                 <input
                                     type="password"
                                     id="password"
@@ -173,16 +173,16 @@ const Login = ({ onLogin }) => {
                         </div>
                     )}
 
-                    <div className="login-options">
+                    <div className="Login-login-options">
                         {isForgotPassword ? (
-                            <a href="#" className="forgot-password" onClick={(e) => {
+                            <a href="#" className="Login-forgot-password" onClick={(e) => {
                                 e.preventDefault();
                                 setIsForgotPassword(false);
                                 setError('');
                                 setMessage('');
                             }}>Back to Login</a>
                         ) : (
-                            <a href="#" className="forgot-password" onClick={(e) => {
+                            <a href="#" className="Login-forgot-password" onClick={(e) => {
                                 e.preventDefault();
                                 setIsForgotPassword(true);
                                 setError('');
@@ -191,13 +191,13 @@ const Login = ({ onLogin }) => {
                         )}
                     </div>
 
-                    <button type="submit" className="login-button" disabled={loading}>
+                    <button type="submit" className="Login-login-button" disabled={loading}>
                         {loading ? 'Processing...' : (isForgotPassword ? 'Send Reset Link' : 'Sign In')}
                     </button>
                 </form>
 
-                <p className="footer-text">
-                    Protected by <span className="highlight">StayZen Security</span>
+                <p className="Login-footer-text">
+                    Protected by <span className="Login-highlight">StayZen Security</span>
                 </p>
             </div>
         </div>

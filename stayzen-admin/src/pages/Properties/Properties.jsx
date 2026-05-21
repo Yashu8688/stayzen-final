@@ -13,6 +13,7 @@ const Properties = () => {
     const [showBookingsModal, setShowBookingsModal] = useState(false);
     const [propertyBookings, setPropertyBookings] = useState([]);
     const [loadingBookings, setLoadingBookings] = useState(false);
+    const [searchTerm, setSearchTerm] = useState('');
     const [commission, setCommission] = useState('');
     const [globalDefaultCommission, setGlobalDefaultCommission] = useState(null);
     const [commissionError, setCommissionError] = useState('');
@@ -37,18 +38,13 @@ const Properties = () => {
     // ── Load properties ──
     useEffect(() => {
         setLoading(true);
-        const q = query(collection(db, 'properties'));
+        // Use orderBy at the query level for better performance
+        const q = query(collection(db, 'properties'), orderBy('createdAt', 'desc'));
 
         const unsubscribe = onSnapshot(q, (querySnapshot) => {
             const propsData = [];
             querySnapshot.forEach((doc) => {
                 propsData.push({ id: doc.id, ...doc.data() });
-            });
-
-            propsData.sort((a, b) => {
-                const dateA = a.createdAt ? new Date(a.createdAt) : 0;
-                const dateB = b.createdAt ? new Date(b.createdAt) : 0;
-                return dateB - dateA;
             });
 
             setProperties(propsData);
@@ -135,7 +131,8 @@ const Properties = () => {
 
             if (propertySnapshot) {
                 // Determine target user UID for notification (prioritize ownerId/userId)
-                const targetId = propertySnapshot.ownerId || propertySnapshot.userId || propertySnapshot.authEmail || propertySnapshot.email;
+                // Use UID if available, fallback to email only as last resort
+                const targetId = propertySnapshot.ownerId || propertySnapshot.userId || propertySnapshot.uid || propertySnapshot.email;
 
                 if (targetId) {
                     await addDoc(collection(db, 'notifications'), {
@@ -236,51 +233,59 @@ const Properties = () => {
     };
 
     const filteredProperties = properties.filter(p => {
-        if (activeTab === 'Edits') return p.editStatus === 'Pending Approval';
-        return p.status === activeTab;
+        const matchesTab = activeTab === 'Edits' ? p.editStatus === 'Pending Approval' : p.status === activeTab;
+        const matchesSearch = p.name?.toLowerCase().includes(searchTerm.toLowerCase()) || 
+                             p.manager?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                             p.city?.toLowerCase().includes(searchTerm.toLowerCase());
+        return matchesTab && matchesSearch;
     });
 
     return (
-        <div className="properties-page">
-            <div className="page-header">
-                <div className="header-info">
+        <div className="Properties-properties-page">
+            <div className="Properties-page-header">
+                <div className="Properties-header-info">
                     <h1>Property Listings</h1>
                     <p>Review and manage property registrations from managers.</p>
                 </div>
-                <div className="header-actions">
-                    <div className="local-search">
-                        <Search size={18} className="search-icon" />
-                        <input type="text" placeholder="Filter by name or manager..." />
+                <div className="Properties-header-actions">
+                    <div className="Properties-local-search">
+                        <Search size={18} className="Properties-search-icon" />
+                        <input 
+                            type="text" 
+                            placeholder="Filter by name or manager..." 
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                        />
                     </div>
                 </div>
             </div>
 
-            <div className="tabs-container">
-                <button className={`tab-btn ${activeTab === 'Processing' ? 'active' : ''}`} onClick={() => setActiveTab('Processing')}>
+            <div className="Properties-tabs-container">
+                <button className={`Properties-tab-btn ${activeTab === 'Processing' ? 'Properties-active' : ''}`} onClick={() => setActiveTab('Processing')}>
                     Processing <span>({properties.filter(p => p.status === 'Processing').length})</span>
                 </button>
-                <button className={`tab-btn ${activeTab === 'Edits' ? 'active' : ''}`} onClick={() => setActiveTab('Edits')}>
+                <button className={`Properties-tab-btn ${activeTab === 'Edits' ? 'Properties-active' : ''}`} onClick={() => setActiveTab('Edits')}>
                     Edit Requests <span>({properties.filter(p => p.editStatus === 'Pending Approval').length})</span>
                 </button>
-                <button className={`tab-btn ${activeTab === 'Approved' ? 'active' : ''}`} onClick={() => setActiveTab('Approved')}>
+                <button className={`Properties-tab-btn ${activeTab === 'Approved' ? 'Properties-active' : ''}`} onClick={() => setActiveTab('Approved')}>
                     Approved
                 </button>
-                <button className={`tab-btn ${activeTab === 'Rejected' ? 'active' : ''}`} onClick={() => setActiveTab('Rejected')}>
+                <button className={`Properties-tab-btn ${activeTab === 'Rejected' ? 'Properties-active' : ''}`} onClick={() => setActiveTab('Rejected')}>
                     Rejected
                 </button>
             </div>
 
-            <div className="properties-list-container">
+            <div className="Properties-properties-list-container">
                 {loading ? (
-                    <div className="loading-state">
-                        <div className="spinner"></div>
+                    <div className="Properties-loading-state">
+                        <div className="Properties-spinner"></div>
                         <span>Syncing properties...</span>
                     </div>
                 ) : (
                     <>
                         {/* Desktop Table View */}
-                        <div className="properties-table-card desktop-only">
-                            <table className="properties-table">
+                        <div className="Properties-properties-table-card Properties-desktop-only">
+                            <table className="Properties-properties-table">
                                 <thead>
                                     <tr>
                                         <th>Property Name</th>
@@ -294,45 +299,45 @@ const Properties = () => {
                                 </thead>
                                 <tbody>
                                     {filteredProperties.map(prop => (
-                                        <tr key={prop.id} className="property-row">
+                                        <tr key={prop.id} className="Properties-property-row">
                                             <td>
-                                                <div className="prop-name-cell">
-                                                    <div className="prop-avatar">
+                                                <div className="Properties-prop-name-cell">
+                                                    <div className="Properties-prop-avatar">
                                                         <Building2 size={16} />
                                                     </div>
-                                                    <span className="prop-name">{prop.name}</span>
+                                                    <span className="Properties-prop-name">{prop.name}</span>
                                                     {prop.editStatus === 'Pending Approval' && (
-                                                        <span className="edit-indicator-badge">EDIT</span>
+                                                        <span className="Properties-edit-indicator-badge">EDIT</span>
                                                     )}
                                                 </div>
                                             </td>
                                             <td>
-                                                <span className="manager-name">{prop.manager}</span>
+                                                <span className="Properties-manager-name">{prop.manager}</span>
                                             </td>
                                             <td>
-                                                <span className="badge-type">{prop.type === 'Room' ? 'Hotel' : prop.type}</span>
+                                                <span className="Properties-badge-type">{prop.type === 'Room' ? 'Hotel' : prop.type}</span>
                                             </td>
                                             <td>
-                                                <div className="rent-units">
-                                                    <div className="units-text">{prop.units} Units</div>
+                                                <div className="Properties-rent-units">
+                                                    <div className="Properties-units-text">{prop.units} Units</div>
                                                 </div>
                                             </td>
                                             <td>
-                                                <div className="location-cell">
-                                                    <MapPin size={12} className="loc-icon" />
-                                                    <span className="location-text">
+                                                <div className="Properties-location-cell">
+                                                    <MapPin size={12} className="Properties-loc-icon" />
+                                                    <span className="Properties-location-text">
                                                         {prop.city || prop.address?.city || 'N/A'}
                                                     </span>
                                                 </div>
                                             </td>
                                             <td>
-                                                <span className="date-text">{prop.createdAt ? new Date(prop.createdAt).toLocaleDateString() : 'N/A'}</span>
+                                                <span className="Properties-date-text">{prop.createdAt ? new Date(prop.createdAt).toLocaleDateString() : 'N/A'}</span>
                                             </td>
                                             <td>
-                                                <div className="action-btns">
+                                                <div className="Properties-action-btns">
                                                     {(prop.status !== 'Approved' || prop.editStatus === 'Pending Approval') && (
                                                         <button
-                                                            className={`action-icon-btn approve ${prop.editStatus === 'Pending Approval' ? 'edit-mode' : ''}`}
+                                                            className={`Properties-action-icon-btn Properties-approve ${prop.editStatus === 'Pending Approval' ? 'Properties-edit-mode' : ''}`}
                                                             title={prop.editStatus === 'Pending Approval' ? 'Approve Edits' : 'Set Commission & Approve'}
                                                             onClick={(e) => {
                                                                 e.stopPropagation();
@@ -344,7 +349,7 @@ const Properties = () => {
                                                     )}
                                                     {(prop.status !== 'Rejected' || prop.editStatus === 'Pending Approval') && (
                                                         <button
-                                                            className={`action-icon-btn reject ${prop.editStatus === 'Pending Approval' ? 'edit-mode' : ''}`}
+                                                            className={`Properties-action-icon-btn Properties-reject ${prop.editStatus === 'Pending Approval' ? 'Properties-edit-mode' : ''}`}
                                                             title={prop.editStatus === 'Pending Approval' ? 'Reject Edits' : 'Reject'}
                                                             onClick={(e) => {
                                                                 e.stopPropagation();
@@ -354,13 +359,13 @@ const Properties = () => {
                                                             <X size={16} />
                                                         </button>
                                                     )}
-                                                    <button className="view-details-btn" onClick={() => handleViewDetails(prop)}>
+                                                    <button className="Properties-view-details-btn" onClick={() => handleViewDetails(prop)}>
                                                         <Eye size={16} />
                                                         <span>View</span>
                                                     </button>
                                                     {prop.status === 'Approved' && (
                                                         <button 
-                                                            className="action-icon-btn bookings" 
+                                                            className="Properties-action-icon-btn Properties-bookings" 
                                                             title="View Bookings"
                                                             style={{ background: '#eff6ff', color: '#3b82f6', borderColor: '#dbeafe' }}
                                                             onClick={(e) => {
@@ -380,52 +385,52 @@ const Properties = () => {
                         </div>
 
                         {/* Mobile Card View */}
-                        <div className="mobile-property-cards mobile-only">
+                        <div className="Properties-mobile-property-cards Properties-mobile-only">
                             {filteredProperties.map(prop => (
-                                <div key={prop.id} className="mobile-prop-card" onClick={() => handleViewDetails(prop)}>
-                                    <div className="card-top">
-                                        <div className="card-title-group">
-                                            <div className="card-avatar">
+                                <div key={prop.id} className="Properties-mobile-prop-card" onClick={() => handleViewDetails(prop)}>
+                                    <div className="Properties-card-top">
+                                        <div className="Properties-card-title-group">
+                                            <div className="Properties-card-avatar">
                                                 <Building2 size={18} />
                                             </div>
-                                            <div className="card-main-info">
-                                                <span className="card-prop-name">
+                                            <div className="Properties-card-main-info">
+                                                <span className="Properties-card-prop-name">
                                                     {prop.name}
-                                                    {prop.editStatus === 'Pending Approval' && <span className="edit-indicator-badge">EDIT</span>}
+                                                    {prop.editStatus === 'Pending Approval' && <span className="Properties-edit-indicator-badge">EDIT</span>}
                                                 </span>
-                                                <span className="card-manager">{prop.manager}</span>
+                                                <span className="Properties-card-manager">{prop.manager}</span>
                                             </div>
                                         </div>
-                                        <span className="badge-type">{prop.type}</span>
+                                        <span className="Properties-badge-type">{prop.type}</span>
                                     </div>
-                                    <div className="card-details">
-                                        <div className="card-detail-item">
+                                    <div className="Properties-card-details">
+                                        <div className="Properties-card-detail-item">
                                             <Layers size={14} />
                                             <span>{prop.units} Units</span>
                                         </div>
-                                        <div className="card-detail-item">
+                                        <div className="Properties-card-detail-item">
                                             <MapPin size={14} />
                                             <span>{prop.city || 'N/A'}</span>
                                         </div>
-                                        <div className="card-detail-item">
+                                        <div className="Properties-card-detail-item">
                                             <Calendar size={14} />
                                             <span>{prop.createdAt ? new Date(prop.createdAt).toLocaleDateString() : 'N/A'}</span>
                                         </div>
                                     </div>
-                                    <div className="card-actions">
-                                        <div className="status-actions">
+                                    <div className="Properties-card-actions">
+                                        <div className="Properties-status-actions">
                                             {prop.status !== 'Approved' && (
-                                                <button className="card-btn approve" onClick={(e) => { e.stopPropagation(); handleQuickApprove(prop); }}>
+                                                <button className="Properties-card-btn Properties-approve" onClick={(e) => { e.stopPropagation(); handleQuickApprove(prop); }}>
                                                     Approve
                                                 </button>
                                             )}
                                             {prop.status !== 'Rejected' && (
-                                                <button className="card-btn reject" onClick={(e) => { e.stopPropagation(); handleStatusUpdate(prop.id, 'Rejected'); }}>
+                                                <button className="Properties-card-btn Properties-reject" onClick={(e) => { e.stopPropagation(); handleStatusUpdate(prop.id, 'Rejected'); }}>
                                                     Reject
                                                 </button>
                                             )}
                                         </div>
-                                        <button className="card-view-btn">
+                                        <button className="Properties-card-view-btn">
                                             <Eye size={16} />
                                             View Details
                                         </button>
@@ -436,83 +441,83 @@ const Properties = () => {
                     </>
                 )}
                 {!loading && filteredProperties.length === 0 && (
-                    <div className="empty-state">
-                        <Building2 size={48} className="empty-icon" />
+                    <div className="Properties-empty-state">
+                        <Building2 size={48} className="Properties-empty-icon" />
                         <p>No {activeTab.toLowerCase()} properties at the moment.</p>
                     </div>
                 )}
             </div>
 
             {showModal && selectedProperty && (
-                <div className="p-modal-overlay" onClick={() => setShowModal(false)}>
-                    <div className="p-modal-container" onClick={e => e.stopPropagation()}>
-                        <div className="p-modal-header">
-                            <div className="p-modal-title-group">
-                                <h2 className="p-modal-main-title">Property Registration</h2>
-                                <div className="p-modal-status-line">
-                                    <span className={`p-modal-status-tag ${selectedProperty.status.toLowerCase()}`}>
-                                        <span className="p-modal-dot"></span>
+                <div className="Properties-p-modal-overlay" onClick={() => setShowModal(false)}>
+                    <div className="Properties-p-modal-container" onClick={e => e.stopPropagation()}>
+                        <div className="Properties-p-modal-header">
+                            <div className="Properties-p-modal-title-group">
+                                <h2 className="Properties-p-modal-main-title">Property Registration</h2>
+                                <div className="Properties-p-modal-status-line">
+                                    <span className={`Properties-p-modal-status-tag Properties-${selectedProperty.status.toLowerCase()}`}>
+                                        <span className="Properties-p-modal-dot"></span>
                                         {selectedProperty.status}
                                     </span>
                                     {selectedProperty.editStatus === 'Pending Approval' && (
-                                        <span className="p-modal-status-tag processing" style={{ background: '#fffbeb', color: '#92400e', border: '1px solid #fde68a' }}>
+                                        <span className="Properties-p-modal-status-tag Properties-processing" style={{ background: '#fffbeb', color: '#92400e', border: '1px solid #fde68a' }}>
                                             <Clock size={12} />
                                             EDIT PENDING
                                         </span>
                                     )}
-                                    <span className="p-modal-id-tag">
+                                    <span className="Properties-p-modal-id-tag">
                                         ID: {selectedProperty.id.substring(0, 8).toUpperCase()} • {selectedProperty.createdAt ? new Date(selectedProperty.createdAt).toLocaleDateString() : 'N/A'}
                                     </span>
                                 </div>
                             </div>
-                            <button className="p-modal-close-icon" onClick={() => setShowModal(false)}>
+                            <button className="Properties-p-modal-close-icon" onClick={() => setShowModal(false)}>
                                 <X size={20} />
                             </button>
                         </div>
 
-                        <div className="p-modal-body">
-                            <div className="p-modal-content-left">
-                                <section className="p-modal-section">
-                                    <div className="p-modal-section-header">
+                        <div className="Properties-p-modal-body">
+                            <div className="Properties-p-modal-content-left">
+                                <section className="Properties-p-modal-section">
+                                    <div className="Properties-p-modal-section-header">
                                         <Building2 size={15} />
                                         Registration Overview
                                     </div>
-                                    <div className="p-modal-info-grid">
-                                        <div className="p-modal-data-card">
+                                    <div className="Properties-p-modal-info-grid">
+                                        <div className="Properties-p-modal-data-card">
                                             <label>PROPERTY NAME</label>
                                             <p>{selectedProperty.name}</p>
                                         </div>
-                                        <div className="p-modal-data-card">
+                                        <div className="Properties-p-modal-data-card">
                                             <label>MANAGED BY</label>
                                             <p>{selectedProperty.manager || 'Not Assigned'}</p>
                                         </div>
-                                        <div className="p-modal-data-card">
+                                        <div className="Properties-p-modal-data-card">
                                             <label>PROPERTY TYPE</label>
-                                            <p className="p-modal-accent-text">{selectedProperty.type}</p>
+                                            <p className="Properties-p-modal-accent-text">{selectedProperty.type}</p>
                                         </div>
-                                        <div className={`p-modal-data-card p-modal-commission-box ${commissionError ? 'error' : (commission === '' ? 'pending' : 'valid')}`}>
+                                        <div className={`Properties-p-modal-data-card Properties-p-modal-commission-box ${commissionError ? 'Properties-error' : (commission === '' ? 'Properties-pending' : 'Properties-valid')}`}>
                                             <label>ADMIN COMMISSION (%)</label>
-                                            <div className="p-modal-input-group">
+                                            <div className="Properties-p-modal-input-group">
                                                 <input
                                                     type="number"
                                                     placeholder={globalDefaultCommission !== null ? `Default: ${globalDefaultCommission}` : '0'}
                                                     value={commission}
                                                     onChange={(e) => { setCommission(e.target.value); setCommissionError(''); }}
                                                 />
-                                                <span className="p-modal-symbol">%</span>
+                                                <span className="Properties-p-modal-symbol">%</span>
                                             </div>
-                                            {commissionError && <span className="p-modal-error-msg">{commissionError}</span>}
+                                            {commissionError && <span className="Properties-p-modal-error-msg">{commissionError}</span>}
                                         </div>
                                     </div>
                                 </section>
 
-                                <section className="p-modal-section">
-                                    <div className="p-modal-section-header">
+                                <section className="Properties-p-modal-section">
+                                    <div className="Properties-p-modal-section-header">
                                         <MapPin size={15} />
                                         Physical Location
                                     </div>
-                                    <div className="p-modal-address-hero">
-                                        <div className="p-modal-address-text">
+                                    <div className="Properties-p-modal-address-hero">
+                                        <div className="Properties-p-modal-address-text">
                                             <h4>Verified Property Address</h4>
                                             <p>{selectedProperty.colonyArea || selectedProperty.address?.area || ''}, {selectedProperty.city}, {selectedProperty.state || ''}</p>
                                         </div>
@@ -520,7 +525,7 @@ const Properties = () => {
                                             href={selectedProperty.googleMapsLink || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(selectedProperty.name + ' ' + selectedProperty.city)}`}
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            className="p-modal-map-link"
+                                            className="Properties-p-modal-map-link"
                                         >
                                             <Globe size={18} />
                                             View on Maps
@@ -529,31 +534,31 @@ const Properties = () => {
                                 </section>
 
                                 {selectedProperty.propertyImages && selectedProperty.propertyImages.length > 0 && (
-                                    <section className="p-modal-section">
-                                        <div className="p-modal-section-header">Property Gallery</div>
-                                        <div className="p-modal-gallery">
+                                    <section className="Properties-p-modal-section">
+                                        <div className="Properties-p-modal-section-header">Property Gallery</div>
+                                        <div className="Properties-p-modal-gallery">
                                             {selectedProperty.propertyImages.map((img, i) => (
-                                                <img key={i} src={img} alt="Preview" className="p-modal-gallery-item" />
+                                                <img key={i} src={img} alt="Preview" className="Properties-p-modal-gallery-item" />
                                             ))}
                                         </div>
                                     </section>
                                 )}
                             </div>
 
-                            <div className="p-modal-content-right">
-                                <section className="p-modal-section">
-                                    <div className="p-modal-section-header">Point of Contact</div>
-                                    <div className="p-modal-contact-stack">
-                                        <div className="p-modal-contact-card">
-                                            <div className="p-modal-icon-disc"><Phone size={18} /></div>
-                                            <div className="p-modal-stat-box">
+                            <div className="Properties-p-modal-content-right">
+                                <section className="Properties-p-modal-section">
+                                    <div className="Properties-p-modal-section-header">Point of Contact</div>
+                                    <div className="Properties-p-modal-contact-stack">
+                                        <div className="Properties-p-modal-contact-card">
+                                            <div className="Properties-p-modal-icon-disc"><Phone size={18} /></div>
+                                            <div className="Properties-p-modal-stat-box">
                                                 <label>DIRECT LINE</label>
                                                 <span>{selectedProperty.contactNumber}</span>
                                             </div>
                                         </div>
-                                        <div className="p-modal-contact-card">
-                                            <div className="p-modal-icon-disc"><Mail size={18} /></div>
-                                            <div className="p-modal-stat-box">
+                                        <div className="Properties-p-modal-contact-card">
+                                            <div className="Properties-p-modal-icon-disc"><Mail size={18} /></div>
+                                            <div className="Properties-p-modal-stat-box">
                                                 <label>EMAIL ADDRESS</label>
                                                 <span>{selectedProperty.email}</span>
                                             </div>
@@ -561,17 +566,17 @@ const Properties = () => {
                                     </div>
                                 </section>
 
-                                <section className="p-modal-section">
-                                    <div className="p-modal-section-header">Property Specs</div>
-                                    <div className="p-modal-specs-grid">
-                                        <div className="p-modal-spec-item">
+                                <section className="Properties-p-modal-section">
+                                    <div className="Properties-p-modal-section-header">Property Specs</div>
+                                    <div className="Properties-p-modal-specs-grid">
+                                        <div className="Properties-p-modal-spec-item">
                                             <label>UNITS</label>
                                             <p>{selectedProperty.units}</p>
                                         </div>
                                         {selectedProperty.features && Object.entries(selectedProperty.features)
                                             .filter(([_, v]) => v && v !== '')
                                             .map(([k, v]) => (
-                                                <div key={k} className="p-modal-spec-item">
+                                                <div key={k} className="Properties-p-modal-spec-item">
                                                     <label>{k.replace(/([A-Z])/g, ' $1').toUpperCase().trim()}</label>
                                                     <p>{v}</p>
                                                 </div>
@@ -581,17 +586,17 @@ const Properties = () => {
                             </div>
                         </div>
 
-                        <div className="p-modal-footer">
-                            <button className="p-modal-btn-cancel" onClick={() => setShowModal(false)}>Close View</button>
-                            <div className="p-modal-btn-group">
+                        <div className="Properties-p-modal-footer">
+                            <button className="Properties-p-modal-btn-cancel" onClick={() => setShowModal(false)}>Close View</button>
+                            <div className="Properties-p-modal-btn-group">
                                 { (selectedProperty.status !== 'Rejected' || selectedProperty.editStatus === 'Pending Approval') && (
-                                    <button className="p-modal-btn-deny" onClick={() => handleStatusUpdate(selectedProperty.id, 'Rejected')} disabled={isApproving}>
+                                    <button className="Properties-p-modal-btn-deny" onClick={() => handleStatusUpdate(selectedProperty.id, 'Rejected')} disabled={isApproving}>
                                         {selectedProperty.editStatus === 'Pending Approval' ? 'Reject Changes' : 'Reject Listing'}
                                     </button>
                                 )}
                                 {(selectedProperty.status !== 'Approved' || selectedProperty.editStatus === 'Pending Approval') && (
                                     <button
-                                        className="p-modal-btn-confirm"
+                                        className="Properties-p-modal-btn-confirm"
                                         onClick={() => handleStatusUpdate(selectedProperty.id, 'Approved')}
                                         disabled={isApproving || (selectedProperty.status !== 'Approved' && commission === '')}
                                     >
@@ -604,34 +609,32 @@ const Properties = () => {
                 </div>
             )}
             {showBookingsModal && selectedProperty && (
-                <div className="modal-overlay" onClick={() => setShowBookingsModal(false)}>
-                    <div className="details-modal bookings-modal" onClick={e => e.stopPropagation()} style={{ maxWidth: '900px' }}>
-                        <div className="modal-header-modern">
-                            <div className="header-left-group">
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                                    <div style={{ background: '#eff6ff', color: '#3b82f6', padding: '10px', borderRadius: '12px' }}>
-                                        <ClipboardList size={24} />
-                                    </div>
-                                    <div>
-                                        <h2 style={{ margin: 0 }}>Property Bookings</h2>
-                                        <p style={{ margin: 0, fontSize: '13px', color: '#64748b' }}>Guest roster for <strong>{selectedProperty.name}</strong></p>
-                                    </div>
+                <div className="Properties-modal-overlay" onClick={() => setShowBookingsModal(false)}>
+                    <div className="Properties-details-modal Properties-bookings-modal" onClick={e => e.stopPropagation()}>
+                        <div className="Properties-modal-header-modern">
+                            <div className="Properties-header-left-group">
+                                <div className="Properties-header-icon-wrapper">
+                                    <ClipboardList size={24} />
+                                </div>
+                                <div className="Properties-header-text">
+                                    <h2 className="Properties-roster-title">Property Bookings</h2>
+                                    <p className="Properties-roster-subtitle">Guest roster for <strong>{selectedProperty.name}</strong></p>
                                 </div>
                             </div>
-                            <button className="modern-close-btn" onClick={() => setShowBookingsModal(false)}>
+                            <button className="Properties-modern-close-btn" onClick={() => setShowBookingsModal(false)}>
                                 <X size={20} />
                             </button>
                         </div>
 
-                        <div className="modal-body-modern" style={{ padding: '24px' }}>
+                        <div className="Properties-modal-body-modern">
                             {loadingBookings ? (
-                                <div className="loading-state" style={{ padding: '60px 0' }}>
-                                    <div className="spinner"></div>
+                                <div className="Properties-loading-state">
+                                    <div className="Properties-spinner"></div>
                                     <span>Retrieving guest list...</span>
                                 </div>
                             ) : propertyBookings.length > 0 ? (
-                                <div className="bookings-table-wrapper" style={{ overflowX: 'auto' }}>
-                                    <table className="properties-table" style={{ minWidth: '800px' }}>
+                                <div className="Properties-bookings-table-wrapper">
+                                    <table className="Properties-properties-table">
                                         <thead>
                                             <tr>
                                                 <th>Customer Name</th>
@@ -658,7 +661,7 @@ const Properties = () => {
                                                         </div>
                                                     </td>
                                                     <td style={{ textAlign: 'center' }}>
-                                                        <span className="badge-type">{booking.roomType || booking.unitType || 'Unit'} ({booking.guests || 1} Guests)</span>
+                                                        <span className="Properties-badge-type">{booking.roomType || booking.unitType || 'Unit'} ({booking.guests || 1} Guests)</span>
                                                     </td>
                                                     <td>
                                                         <div style={{ fontWeight: 700, color: '#45A194', display: 'flex', alignItems: 'center' }}>
@@ -667,7 +670,7 @@ const Properties = () => {
                                                         </div>
                                                     </td>
                                                     <td>
-                                                        <span className={`modern-badge ${booking.status?.toLowerCase().replace(' ', '-') || 'pending'}`} style={{ fontSize: '10px', padding: '4px 8px' }}>
+                                                        <span className={`Properties-modern-badge Properties-${booking.status?.toLowerCase().replace(' ', '-') || 'pending'}`} style={{ fontSize: '10px', padding: '4px 8px' }}>
                                                             {booking.status || 'Pending'}
                                                         </span>
                                                     </td>
@@ -682,18 +685,18 @@ const Properties = () => {
                                     </table>
                                 </div>
                             ) : (
-                                <div className="empty-state" style={{ padding: '60px 0' }}>
-                                    <Users size={48} color="#cbd5e1" />
+                                <div className="Properties-empty-state">
+                                    <Users size={48} className="Properties-empty-icon" />
                                     <p>No active bookings found for this property.</p>
                                 </div>
                             )}
                         </div>
 
-                        <div className="premium-footer">
-                            <div style={{ color: '#64748b', fontSize: '13px' }}>
-                                Total {propertyBookings.length} bookings discovered
+                        <div className="Properties-premium-footer">
+                            <div className="Properties-bookings-count">
+                                Total <strong>{propertyBookings.length}</strong> bookings discovered
                             </div>
-                            <button className="modern-btn close" onClick={() => setShowBookingsModal(false)}>Close Roster</button>
+                            <button className="Properties-modern-btn Properties-close" onClick={() => setShowBookingsModal(false)}>Close Roster</button>
                         </div>
                     </div>
                 </div>

@@ -1,14 +1,14 @@
-.alerts-page {
-    animation: fadeIn 0.4s ease-out;
+.Alerts-alerts-page {
+    animation: Alerts-fadeIn 0.4s ease-out;
 }
 
-.alerts-grid {
+.Alerts-alerts-grid {
     display: flex;
     flex-direction: column;
     gap: 1.5rem;
 }
 
-.alert-card {
+.Alerts-alert-card {
     background-color: var(--bg-card);
     padding: 1.5rem;
     border-radius: 20px;
@@ -16,19 +16,19 @@
     position: relative;
 }
 
-.priority-high {
+.Alerts-priority-high {
     border-left: 6px solid var(--error);
 }
 
-.priority-medium {
+.Alerts-priority-medium {
     border-left: 6px solid var(--warning);
 }
 
-.priority-low {
+.Alerts-priority-low {
     border-left: 6px solid var(--primary);
 }
 
-.alert-badge {
+.Alerts-alert-badge {
     display: inline-block;
     padding: 4px 10px;
     background-color: #f1f5f9;
@@ -38,25 +38,25 @@
     margin-bottom: 0.75rem;
 }
 
-.alert-msg {
+.Alerts-alert-msg {
     font-size: 1.1rem;
     font-weight: 600;
     color: var(--secondary);
     margin-bottom: 1.5rem;
 }
 
-.alert-footer {
+.Alerts-alert-footer {
     display: flex;
     justify-content: space-between;
     align-items: center;
 }
 
-.alert-date {
+.Alerts-alert-date {
     font-size: 0.85rem;
     color: var(--text-muted);
 }
 
-.resolve-btn {
+.Alerts-resolve-btn {
     padding: 8px 16px;
     background-color: #f1f5f9;
     border-radius: 10px;
@@ -64,7 +64,7 @@
     transition: var(--transition);
 }
 
-.resolve-btn:hover {
+.Alerts-resolve-btn:hover {
     background-color: var(--success);
     color: white;
 }
@@ -73,37 +73,37 @@
 
 /* TABLET (768px) */
 @media (max-width: 768px) {
-    .alerts-grid {
+    .Alerts-alerts-grid {
         gap: 1rem;
     }
 
-    .alert-card {
+    .Alerts-alert-card {
         padding: 1.2rem;
         border-radius: 16px;
     }
 
-    .alert-badge {
+    .Alerts-alert-badge {
         padding: 3px 8px;
         font-size: 0.7rem;
         margin-bottom: 0.5rem;
     }
 
-    .alert-msg {
+    .Alerts-alert-msg {
         font-size: 1rem;
         margin-bottom: 1rem;
     }
 
-    .alert-footer {
+    .Alerts-alert-footer {
         flex-direction: column;
         align-items: flex-start;
         gap: 10px;
     }
 
-    .alert-date {
+    .Alerts-alert-date {
         font-size: 0.8rem;
     }
 
-    .resolve-btn {
+    .Alerts-resolve-btn {
         padding: 6px 12px;
         font-size: 12px;
     }
@@ -111,42 +111,42 @@
 
 /* MOBILE (480px) */
 @media (max-width: 480px) {
-    .alerts-page {
-        animation: fadeIn 0.3s ease-out;
+    .Alerts-alerts-page {
+        animation: Alerts-fadeIn 0.3s ease-out;
     }
 
-    .alerts-grid {
+    .Alerts-alerts-grid {
         gap: 0.75rem;
     }
 
-    .alert-card {
+    .Alerts-alert-card {
         padding: 1rem;
         border-radius: 12px;
         border-left-width: 4px;
     }
 
-    .alert-badge {
+    .Alerts-alert-badge {
         padding: 2px 6px;
         font-size: 0.65rem;
         margin-bottom: 0.4rem;
     }
 
-    .alert-msg {
+    .Alerts-alert-msg {
         font-size: 0.9rem;
         margin-bottom: 0.75rem;
         font-weight: 600;
     }
 
-    .alert-footer {
+    .Alerts-alert-footer {
         flex-direction: column;
         gap: 8px;
     }
 
-    .alert-date {
+    .Alerts-alert-date {
         font-size: 0.75rem;
     }
 
-    .resolve-btn {
+    .Alerts-resolve-btn {
         width: 100%;
         padding: 8px 12px;
         font-size: 11px;
@@ -154,3 +154,8 @@
         border-radius: 8px;
     }
 }
+
+@keyframes Alerts-fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}

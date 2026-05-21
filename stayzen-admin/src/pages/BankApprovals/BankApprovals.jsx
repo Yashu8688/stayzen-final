@@ -89,16 +89,19 @@ const BankApprovals = () => {
     };
 
     const handleReject = async (approval) => {
-        if (!window.confirm('Reject these bank details? The vendor will need to update them.')) return;
+        if (!window.confirm(`Are you sure you want to REJECT bank details for ${approval.accountHolderName}? If already linked, this will remove the link.`)) return;
         
         setActionLoading(approval.id);
         try {
             await updateDoc(doc(db, 'bank', approval.id), {
                 onboardingStatus: 'Rejected',
+                verified: false,
+                razorpayAccountId: null,
                 updatedAt: new Date().toISOString()
             });
-            alert('Bank details rejected.');
+            alert('Bank details rejected and link removed.');
         } catch (error) {
+            console.error("Reject failed:", error);
             alert('Failed to update status.');
         } finally {
             setActionLoading(null);
@@ -119,134 +122,149 @@ const BankApprovals = () => {
     });
 
     return (
-        <div className="bank-approvals-page">
-            <div className="approval-header">
-                <div className="header-info">
-                    <h1>Bank Account Approvals</h1>
-                    <p>Verify and link vendor bank accounts to Razorpay Route</p>
+        <div className="BankApprovals-bank-approvals-container">
+            <div className="BankApprovals-page-header">
+                <div className="BankApprovals-header-left">
+                    <div className="BankApprovals-header-icon-box"><Landmark size={24} /></div>
+                    <div>
+                        <h1>Bank Detail Approvals</h1>
+                        <p>Verify and link vendor bank accounts for automated payouts.</p>
+                    </div>
                 </div>
-                <div className="stats-cards">
-                    <div className="stat-card pending">
-                        <Clock size={20} />
-                        <div className="stat-info">
-                            <span className="stat-value">{approvals.filter(a => a.onboardingStatus === 'Pending').length}</span>
-                            <span className="stat-label">Pending Reviews</span>
-                        </div>
+
+                <div className="BankApprovals-header-actions">
+                    <div className="BankApprovals-search-box">
+                        <Search size={18} />
+                        <input
+                            type="text"
+                            placeholder="Search by vendor name or bank..."
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                        />
                     </div>
                 </div>
             </div>
 
-            <div className="table-controls">
-                <div className="tabs-container">
-                    <button 
-                        className={`tab-btn ${activeTab === 'Pending' ? 'active' : ''}`} 
-                        onClick={() => setActiveTab('Pending')}
+            <div className="BankApprovals-approval-tabs">
+                {['Pending', 'Approved', 'Rejected'].map(tab => (
+                    <button
+                        key={tab}
+                        className={`BankApprovals-tab-btn ${activeTab === tab ? 'BankApprovals-active' : ''}`}
+                        onClick={() => setActiveTab(tab)}
                     >
-                        Pending ({approvals.filter(a => (a.onboardingStatus || 'Pending') === 'Pending').length})
+                        {tab}
+                        <span className="BankApprovals-count-badge">
+                            {tab === 'Pending' ? approvals.filter(a => (a.onboardingStatus || 'Pending') === 'Pending').length :
+                             tab === 'Approved' ? approvals.filter(a => a.onboardingStatus === 'Linked').length :
+                             approvals.filter(a => a.onboardingStatus === 'Rejected').length}
+                        </span>
                     </button>
-                    <button 
-                        className={`tab-btn ${activeTab === 'Approved' ? 'active' : ''}`} 
-                        onClick={() => setActiveTab('Approved')}
-                    >
-                        Approved ({approvals.filter(a => a.onboardingStatus === 'Linked').length})
-                    </button>
-                    <button 
-                        className={`tab-btn ${activeTab === 'Rejected' ? 'active' : ''}`} 
-                        onClick={() => setActiveTab('Rejected')}
-                    >
-                        Rejected ({approvals.filter(a => a.onboardingStatus === 'Rejected').length})
-                    </button>
-                </div>
-
-                <div className="search-box">
-                    <Search size={18} />
-                    <input 
-                        type="text" 
-                        placeholder="Search by holder name or bank..." 
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                    />
-                </div>
+                ))}
             </div>
 
-            <div className="approvals-table-container">
-                {loading ? (
-                    <div className="table-loading">Loading pending requests...</div>
-                ) : filteredApprovals.length > 0 ? (
-                    <table className="approvals-table">
+            <div className="BankApprovals-approvals-table-card">
+                <div className="BankApprovals-table-responsive">
+                    <table className="BankApprovals-approvals-table">
                         <thead>
                             <tr>
-                                <th>Account Holder</th>
-                                <th>Bank Details</th>
-                                <th>Account Number</th>
-                                <th>IFSC Code</th>
+                                <th>Vendor Details</th>
+                                <th>Bank Account Info</th>
+                                <th>IFSC & Branch</th>
                                 <th>Status</th>
-                                <th>Actions</th>
+                                <th className="BankApprovals-text-right">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {filteredApprovals.map((item) => (
-                                <tr key={item.id}>
-                                    <td>
-                                        <div className="holder-cell">
-                                            <div className="avatar">{item.accountHolderName?.charAt(0)}</div>
-                                            <div className="holder-info">
-                                                <span className="holder-name">{item.accountHolderName}</span>
-                                                <span className="vendor-id">{item.id}</span>
+                            {loading ? (
+                                <tr>
+                                    <td colSpan="5" className="BankApprovals-loading-state">Loading bank details...</td>
+                                </tr>
+                            ) : filteredApprovals.length > 0 ? (
+                                filteredApprovals.map((approval) => (
+                                    <tr key={approval.id}>
+                                        <td>
+                                            <div className="BankApprovals-vendor-cell">
+                                                <span className="BankApprovals-v-name">{approval.accountHolderName}</span>
+                                                <span className="BankApprovals-v-id">ID: {approval.id.substring(0, 8)}...</span>
                                             </div>
-                                        </div>
-                                    </td>
-                                    <td>
-                                        <div className="bank-cell">
-                                            <Landmark size={14} />
-                                            <span>{item.bankName}</span>
-                                        </div>
-                                    </td>
-                                    <td><code>{item.accountNumber}</code></td>
-                                    <td><code>{item.ifscCode}</code></td>
-                                    <td>
-                                        <span className={`status-pill ${item.onboardingStatus?.toLowerCase() || 'pending'}`}>
-                                            {item.onboardingStatus || 'Pending'}
-                                        </span>
-                                    </td>
-                                    <td>
-                                        <div className="action-btns">
-                                            <button 
-                                                className="btn-approve" 
-                                                onClick={() => handleApprove(item)}
-                                                disabled={actionLoading === item.id || item.onboardingStatus === 'Linked'}
-                                                title={item.onboardingStatus === 'Linked' ? 'Already Linked' : 'Try automatic link via Razorpay'}
-                                            >
-                                                {actionLoading === item.id ? 'Linking...' : (item.onboardingStatus === 'Linked' ? 'Linked' : 'Auto Link')}
-                                            </button>
-                                            <button 
-                                                className="btn-link-manual" 
-                                                onClick={() => handleManualLink(item)}
-                                                disabled={actionLoading === item.id || item.onboardingStatus === 'Linked'}
-                                                title="Enter Razorpay ID manually"
-                                            >
-                                                Manual Link
-                                            </button>
-                                            <button 
-                                                className="btn-reject" 
-                                                onClick={() => handleReject(item)}
-                                                disabled={actionLoading === item.id || item.onboardingStatus === 'Linked'}
-                                            >
-                                                Reject
-                                            </button>
+                                        </td>
+                                        <td>
+                                            <div className="BankApprovals-bank-cell">
+                                                <span className="BankApprovals-b-name">{approval.bankName}</span>
+                                                <span className="BankApprovals-b-acc">Acc: {approval.accountNumber}</span>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <div className="BankApprovals-ifsc-cell">
+                                                <span className="BankApprovals-i-code">{approval.ifscCode}</span>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <span className={`BankApprovals-status-pill ${approval.verified ? 'BankApprovals-verified' : (approval.onboardingStatus?.toLowerCase() || 'pending')}`}>
+                                                {approval.verified ? <><CheckCircle size={12} /> Linked</> :
+                                                    approval.onboardingStatus === 'Rejected' ? <><XCircle size={12} /> Rejected</> :
+                                                        <><Clock size={12} /> Pending</>}
+                                            </span>
+                                        </td>
+                                        <td className="BankApprovals-text-right">
+                                            <div className="BankApprovals-action-buttons">
+                                                {!approval.verified && approval.onboardingStatus !== 'Rejected' ? (
+                                                    <>
+                                                        <button
+                                                            className={`BankApprovals-btn-approve ${actionLoading === approval.id ? 'BankApprovals-loading' : ''}`}
+                                                            onClick={() => handleApprove(approval)}
+                                                            disabled={actionLoading === approval.id}
+                                                        >
+                                                            {actionLoading === approval.id ? 'Processing...' : 'Verify & Link'}
+                                                        </button>
+                                                        <button
+                                                            className="BankApprovals-btn-manual"
+                                                            onClick={() => handleManualLink(approval)}
+                                                            title="Manually link Account ID"
+                                                        >
+                                                            Link ID
+                                                        </button>
+                                                        <button
+                                                            className="BankApprovals-btn-reject"
+                                                            onClick={() => handleReject(approval)}
+                                                        >
+                                                            Reject
+                                                        </button>
+                                                    </>
+                                                ) : (
+                                                    <div className="BankApprovals-completed-actions">
+                                                        <span className="BankApprovals-completed-text">
+                                                            {approval.razorpayAccountId ? `RZP: ${approval.razorpayAccountId}` : 'No further action'}
+                                                        </span>
+                                                        {approval.onboardingStatus !== 'Rejected' && (
+                                                            <button
+                                                                className="BankApprovals-btn-reject-small"
+                                                                onClick={() => handleReject(approval)}
+                                                                disabled={actionLoading === approval.id}
+                                                                title="Reject this approval"
+                                                            >
+                                                                <XCircle size={16} />
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))
+                            ) : (
+                                <tr>
+                                    <td colSpan="5" className="BankApprovals-empty-state">
+                                        <div className="BankApprovals-empty-content">
+                                            <Landmark size={48} />
+                                            <p>No bank details found for this category.</p>
                                         </div>
                                     </td>
                                 </tr>
-                            ))}
+                            )}
                         </tbody>
                     </table>
-                ) : (
-                    <div className="empty-state">
-                        <CheckCircle size={48} />
-                        <h3>All caught up!</h3>
-                        <p>No pending bank accounts to review.</p>
-                    </div>
-                )}
+                </div>
             </div>
         </div>
     );

@@ -42,20 +42,20 @@ const Promotions = () => {
     };
 
     return (
-        <div className="promotions-page">
-            <div className="page-header">
-                <div className="header-info">
+        <div className="Promotions-promotions-page">
+            <div className="Promotions-page-header">
+                <div className="Promotions-header-info">
                     <h1>Promotions & Coupons</h1>
                     <p>Create and manage discount codes for users.</p>
                 </div>
-                <button className="add-coupon-btn" onClick={() => setShowForm(!showForm)}>
+                <button className="Promotions-add-coupon-btn" onClick={() => setShowForm(!showForm)}>
                     {showForm ? 'Cancel' : '+ Create New Coupon'}
                 </button>
             </div>
 
             {showForm && (
-                <div className="admin-card promo-form-card">
-                    <form onSubmit={handleCreate} className="promo-form">
+                <div className="Promotions-admin-card Promotions-promo-form-card">
+                    <form onSubmit={handleCreate} className="Promotions-promo-form">
                         <input
                             placeholder="Coupon Code (e.g. SAVE20)"
                             value={newCoupon.code}
@@ -78,35 +78,35 @@ const Promotions = () => {
                             value={newCoupon.expiry}
                             onChange={e => setNewCoupon({ ...newCoupon, expiry: e.target.value })}
                         />
-                        <button type="submit" className="save-btn">Save Coupon</button>
+                        <button type="submit" className="Promotions-save-btn">Save Coupon</button>
                     </form>
                 </div>
             )}
 
-            <div className="promotions-grid">
+            <div className="Promotions-promotions-grid">
                 {loading ? (
-                    <div className="loading-state">Loading promotions...</div>
+                    <div className="Promotions-loading-state">Loading promotions...</div>
                 ) : coupons.length > 0 ? (
                     coupons.map(coupon => (
-                        <div key={coupon.id} className={`coupon-card status-${coupon.status}`}>
-                            <div className="coupon-header">
-                                <span className="coupon-code">{coupon.code}</span>
-                                <span className={`status-pill ${coupon.status}`}>{coupon.status}</span>
+                        <div key={coupon.id} className={`Promotions-coupon-card Promotions-status-${coupon.status}`}>
+                            <div className="Promotions-coupon-header">
+                                <span className="Promotions-coupon-code">{coupon.code}</span>
+                                <span className={`Promotions-status-pill Promotions-${coupon.status}`}>{coupon.status}</span>
                             </div>
-                            <div className="coupon-body">
+                            <div className="Promotions-coupon-body">
                                 <h3>{coupon.type === 'Percentage' ? `${coupon.discount}% OFF` : `₹${coupon.discount} OFF`}</h3>
                                 <p>{coupon.type} Discount</p>
-                                <div className="usage-stats">
+                                <div className="Promotions-usage-stats">
                                     <span>Usage: <strong>{coupon.usage}</strong></span>
                                 </div>
                             </div>
-                            <div className="coupon-footer">
-                                <button onClick={() => handleDelete(coupon.id)} className="del-btn">Delete</button>
+                            <div className="Promotions-coupon-footer">
+                                <button onClick={() => handleDelete(coupon.id)} className="Promotions-del-btn">Delete</button>
                             </div>
                         </div>
                     ))
                 ) : (
-                    <div className="empty-state">No active coupons. Create one to get started!</div>
+                    <div className="Promotions-empty-state">No active coupons. Create one to get started!</div>
                 )}
             </div>
         </div>

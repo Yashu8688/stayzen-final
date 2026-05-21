@@ -24,14 +24,11 @@ const Sidebar = ({ isOpen, onClose }) => {
         { title: 'Properties', path: '/properties', icon: <Building2 size={20} /> },
         { title: 'Bank Approvals', path: '/bank-approvals', icon: <Landmark size={20} /> },
         { title: 'Bookings', path: '/bookings', icon: <CalendarClock size={20} /> },
-        { title: 'Promotions', path: '/promotions', icon: <Tag size={20} /> },
         { title: 'Feedback', path: '/feedback', icon: <MessageSquare size={20} /> },
         { title: 'Blogs', path: '/blogs', icon: <BookOpen size={20} /> },
         { title: 'Help Center', path: '/help-center', icon: <LifeBuoy size={20} /> },
         { title: 'Roommate Matching', path: '/roommate-matching', icon: <Users size={20} /> },
         { title: 'Users', path: '/users', icon: <Users size={20} /> },
-        { title: 'Alerts', path: '/alerts', icon: <Bell size={20} /> },
-        { title: 'Settings', path: '/settings', icon: <Settings size={20} /> },
         { title: 'Site Settings', path: '/site-settings', icon: <Globe size={20} /> },
     ];
 

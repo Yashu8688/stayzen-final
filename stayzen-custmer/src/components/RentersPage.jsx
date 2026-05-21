@@ -277,85 +277,86 @@ export default function RentersPage({ userId }) {
 
     return (
         <div className="rn-container">
-            <div className="rn-header">
-                <div className="rn-header-title">
-                    <h2>Renters</h2>
-                    <p>Manage and track all your active tenants</p>
-                </div>
-                <button className="rn-primary-btn mobile-hide" onClick={() => setIsAddModalOpen(true)}>
-                    <IoAddOutline size={20} />
-                    Add Renter
-                </button>
-                <button className="mobile-primary-btn mobile-show" onClick={() => setIsAddModalOpen(true)}>
-                    <IoAddOutline size={18} />
-                    Add
-                </button>
-            </div>
-
-
-
-            {/* Stats Summary */}
-            <div className="rn-stats-grid">
-                <div className="rn-stat-card">
-                    <div className="rn-stat-icon" style={{ background: 'rgba(26, 167, 156, 0.1)', color: '#1aa79c' }}>
-                        <IoAddOutline />
+            {/* Sticky Header Section */}
+            <div className="rn-sticky-top">
+                <div className="rn-header">
+                    <div className="rn-header-title">
+                        <h2>Renters</h2>
+                        <p>Manage and track all your active tenants</p>
                     </div>
-                    <div className="rn-stat-info">
-                        <span>Total Renters</span>
-                        <h3>{renters.length}</h3>
-                    </div>
-                </div>
-                <div className="rn-stat-card">
-                    <div className="rn-stat-icon" style={{ background: 'rgba(16, 185, 129, 0.1)', color: '#10b981' }}>
-                        <IoWalletOutline />
-                    </div>
-                    <div className="rn-stat-info">
-                        <span>Total Paid</span>
-                        <h3>{formatCurrency(renters.reduce((acc, r) => acc + (Number(r.paidAmount) || 0), 0))}</h3>
-                    </div>
-                </div>
-                <div className="rn-stat-card">
-                    <div className="rn-stat-icon" style={{ background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444' }}>
-                        <IoCloseOutline />
-                    </div>
-                    <div className="rn-stat-info">
-                        <span>Ongoing Balance</span>
-                        <h3>{formatCurrency(renters.reduce((acc, r) => acc + Math.max(0, (Number(r.rentAmount) || 0) - (Number(r.paidAmount) || 0)), 0))}</h3>
-                    </div>
-                </div>
-            </div>
-
-            <div className="rn-actions-bar">
-                <div className="rn-search-wrapper">
-                    <IoSearchOutline className="rn-search-icon" size={18} />
-                    <input
-                        type="text"
-                        placeholder="Search by name, property, unit..."
-                        className="rn-search-input"
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                    />
-                </div>
-
-                <div className="rn-filter-group">
-                    <button
-                        className={`rn-filter-btn ${filterType === 'All' ? 'active' : ''}`}
-                        onClick={() => setFilterType('All')}
-                    >
-                        All Stays
+                    <button className="rn-primary-btn mobile-hide" onClick={() => setIsAddModalOpen(true)}>
+                        <IoAddOutline size={20} />
+                        Add Renter
                     </button>
-                    <button
-                        className={`rn-filter-btn ${filterType === 'Paid' ? 'active-paid' : ''}`}
-                        onClick={() => setFilterType('Paid')}
-                    >
-                        Fully Paid
+                    <button className="mobile-primary-btn mobile-show" onClick={() => setIsAddModalOpen(true)}>
+                        <IoAddOutline size={18} />
+                        Add
                     </button>
-                    <button
-                        className={`rn-filter-btn ${filterType === 'Due' ? 'active-due' : ''}`}
-                        onClick={() => setFilterType('Due')}
-                    >
-                        Pending Due
-                    </button>
+                </div>
+
+                {/* Stats Summary */}
+                <div className="rn-stats-grid">
+                    <div className="rn-stat-card">
+                        <div className="rn-stat-icon" style={{ background: 'rgba(26, 167, 156, 0.1)', color: '#1aa79c' }}>
+                            <IoAddOutline />
+                        </div>
+                        <div className="rn-stat-info">
+                            <span>Total Renters</span>
+                            <h3>{renters.length}</h3>
+                        </div>
+                    </div>
+                    <div className="rn-stat-card">
+                        <div className="rn-stat-icon" style={{ background: 'rgba(16, 185, 129, 0.1)', color: '#10b981' }}>
+                            <IoWalletOutline />
+                        </div>
+                        <div className="rn-stat-info">
+                            <span>Total Paid</span>
+                            <h3>{formatCurrency(renters.reduce((acc, r) => acc + (Number(r.paidAmount) || 0), 0))}</h3>
+                        </div>
+                    </div>
+                    <div className="rn-stat-card">
+                        <div className="rn-stat-icon" style={{ background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444' }}>
+                            <IoCloseOutline />
+                        </div>
+                        <div className="rn-stat-info">
+                            <span>Ongoing Balance</span>
+                            <h3>{formatCurrency(renters.reduce((acc, r) => acc + Math.max(0, (Number(r.rentAmount) || 0) - (Number(r.paidAmount) || 0)), 0))}</h3>
+                        </div>
+                    </div>
+                </div>
+
+                <div className="rn-actions-bar">
+                    <div className="rn-search-wrapper">
+                        <IoSearchOutline className="rn-search-icon" size={18} />
+                        <input
+                            type="text"
+                            placeholder="Search by name, property, unit..."
+                            className="rn-search-input"
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                        />
+                    </div>
+
+                    <div className="rn-filter-group">
+                        <button
+                            className={`rn-filter-btn ${filterType === 'All' ? 'active' : ''}`}
+                            onClick={() => setFilterType('All')}
+                        >
+                            All Stays
+                        </button>
+                        <button
+                            className={`rn-filter-btn ${filterType === 'Paid' ? 'active-paid' : ''}`}
+                            onClick={() => setFilterType('Paid')}
+                        >
+                            Fully Paid
+                        </button>
+                        <button
+                            className={`rn-filter-btn ${filterType === 'Due' ? 'active-due' : ''}`}
+                            onClick={() => setFilterType('Due')}
+                        >
+                            Pending Due
+                        </button>
+                    </div>
                 </div>
             </div>
 

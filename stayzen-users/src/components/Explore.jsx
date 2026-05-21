@@ -18,8 +18,11 @@ import {
     Send,
     Bell,
     X,
-    SlidersHorizontal
+    SlidersHorizontal,
+    Map as MapIcon,
+    LayoutGrid
 } from 'lucide-react';
+import PropertyMap from './PropertyMap';
 import { auth, db } from '../firebase';
 import { collection, query, where, onSnapshot, addDoc } from 'firebase/firestore';
 import {
@@ -61,6 +64,9 @@ const Explore = () => {
     const [displayLimit, setDisplayLimit] = useState(8);
     const [bgIndex, setBgIndex] = useState(0);
     const [sentRequests, setSentRequests] = useState([]);
+    const [viewMode, setViewMode] = useState('grid'); // 'grid' or 'map'
+    const searchInputRef = useRef(null);
+    const mobileSearchInputRef = useRef(null);
 
     // Advanced Filter States
     const [isFilterOpen, setIsFilterOpen] = useState(false);
@@ -206,7 +212,42 @@ const Explore = () => {
             else setBridgeProperty(e.detail);
         };
         window.addEventListener('openProperty', handleOpenProperty);
-        return () => window.removeEventListener('openProperty', handleOpenProperty);
+
+        // Initialize Google Autocomplete
+        const initAutocomplete = () => {
+            if (!window.google || !window.google.maps || !window.google.maps.places) return;
+
+            const inputs = [searchInputRef.current, mobileSearchInputRef.current];
+            inputs.forEach(input => {
+                if (!input) return;
+                const autocomplete = new window.google.maps.places.Autocomplete(input, {
+                    types: ['(cities)'], // Or 'address' if you want specific addresses
+                    componentRestrictions: { country: 'in' }
+                });
+
+                autocomplete.addListener('place_changed', () => {
+                    const place = autocomplete.getPlace();
+                    if (place.formatted_address || place.name) {
+                        setSearchTerm(place.formatted_address || place.name);
+                        if (place.geometry && place.geometry.location) {
+                            setUserLocation({
+                                lat: place.geometry.location.lat(),
+                                lng: place.geometry.location.lng()
+                            });
+                            setIsDistanceFilterActive(true);
+                            setViewMode('map'); // Switch to map view on location search
+                        }
+                    }
+                });
+            });
+        };
+
+        const timer = setTimeout(initAutocomplete, 1000); // Wait for script to load
+
+        return () => {
+            window.removeEventListener('openProperty', handleOpenProperty);
+            clearTimeout(timer);
+        };
     }, []);
 
     useEffect(() => {
@@ -450,6 +491,7 @@ const Explore = () => {
                         <div className="search-input-group">
                             <Search size={18} className="search-icon" />
                             <input
+                                ref={mobileSearchInputRef}
                                 type="text"
                                 placeholder="Where would you like to live?"
                                 value={searchTerm}
@@ -471,6 +513,7 @@ const Explore = () => {
                 <div className="search-sec">
                     <Search size={18} className="icon" />
                     <input
+                        ref={searchInputRef}
                         type="text"
                         placeholder="Where would you like to live?"
                         value={searchTerm}
@@ -524,49 +567,93 @@ const Explore = () => {
                             <p>{filteredProperties.length} Properties found</p>
                         )}
                     </div>
+                    <div className="view-toggle-vial">
+                        <button 
+                            className={`toggle-btn ${viewMode === 'grid' ? 'active' : ''}`}
+                            onClick={() => setViewMode('grid')}
+                            title="Grid View"
+                        >
+                            <LayoutGrid size={20} />
+                        </button>
+                        <button 
+                            className={`toggle-btn ${viewMode === 'map' ? 'active' : ''}`}
+                            onClick={() => setViewMode('map')}
+                            title="Map View"
+                        >
+                            <MapIcon size={20} />
+                        </button>
+                    </div>
                 </div>
-                <div className="manifest-grid">
-                    <AnimatePresence mode='popLayout'>
-                        {loading ? (
-                            Array(8).fill(0).map((_, i) => (
-                                <div key={i} className="skeleton-card glass-card"></div>
-                            ))
-                        ) : filteredProperties.length > 0 ? (
-                            filteredProperties.slice(0, displayLimit).map((prop) => (
-                                <PropertyCard
-                                    key={prop.id}
-                                    item={{
-                                        ...prop,
-                                        isPending: sentRequests.find(s => s.requestId === (prop.id || prop.originalId))?.status === 'pending',
-                                        isAccepted: sentRequests.find(s => s.requestId === (prop.id || prop.originalId))?.status === 'accepted'
+
+                <div className="manifest-content">
+                    <AnimatePresence mode='wait'>
+                        {viewMode === 'map' ? (
+                            <motion.div
+                                key="map-view"
+                                initial={{ opacity: 0, scale: 0.95 }}
+                                animate={{ opacity: 1, scale: 1 }}
+                                exit={{ opacity: 0, scale: 0.95 }}
+                                transition={{ duration: 0.3 }}
+                            >
+                                <PropertyMap 
+                                    properties={filteredProperties} 
+                                    onPropertyClick={(prop) => {
+                                        if (auth.currentUser) setSelectedProperty(prop);
+                                        else setBridgeProperty(prop);
                                     }}
-                                    isFavorite={userFavorites.includes(prop.id)}
-                                    onToggleFavorite={handleToggleFavorite}
-                                    onStartChat={handleStartChat}
+                                    center={userLocation}
                                 />
-                            ))
+                            </motion.div>
                         ) : (
-                            <div className="empty-state">
-                                <SearchX size={64} />
-                                <h3>No properties found</h3>
-                                <p>Try adjusting your filters or search area.</p>
-                                <button className="premium-btn" onClick={() => { 
-                                    setSearchTerm(''); 
-                                    setActiveCategory('All'); 
-                                    setIsDistanceFilterActive(false);
-                                    setFilterConfig({
-                                        bhk: 'All',
-                                        sharing: 'All',
-                                        priceRange: 200000,
-                                        location: '',
-                                        gender: 'All',
-                                        furnishing: 'All',
-                                        amenities: []
-                                    });
-                                }}>
-                                    Reset Scan
-                                </button>
-                            </div>
+                            <motion.div 
+                                key="grid-view"
+                                className="manifest-grid"
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                exit={{ opacity: 0 }}
+                            >
+                                {loading ? (
+                                    Array(8).fill(0).map((_, i) => (
+                                        <div key={i} className="skeleton-card glass-card"></div>
+                                    ))
+                                ) : filteredProperties.length > 0 ? (
+                                    filteredProperties.slice(0, displayLimit).map((prop) => (
+                                        <PropertyCard
+                                            key={prop.id}
+                                            item={{
+                                                ...prop,
+                                                isPending: sentRequests.find(s => s.requestId === (prop.id || prop.originalId))?.status === 'pending',
+                                                isAccepted: sentRequests.find(s => s.requestId === (prop.id || prop.originalId))?.status === 'accepted'
+                                            }}
+                                            isFavorite={userFavorites.includes(prop.id)}
+                                            onToggleFavorite={handleToggleFavorite}
+                                            onStartChat={handleStartChat}
+                                        />
+                                    ))
+                                ) : (
+                                    <div className="empty-state">
+                                        <SearchX size={64} />
+                                        <h3>No properties found</h3>
+                                        <p>Try adjusting your filters or search area.</p>
+                                        <button className="premium-btn" onClick={() => { 
+                                            setSearchTerm(''); 
+                                            setActiveCategory('All'); 
+                                            setIsDistanceFilterActive(false);
+                                            setFilterConfig({
+                                                bhk: 'All',
+                                                sharing: 'All',
+                                                priceRange: 200000,
+                                                location: '',
+                                                gender: 'All',
+                                                furnishing: 'All',
+                                                amenities: []
+                                            });
+                                        }}>
+                                            Reset Scan
+                                        </button>
+                                    </div>
+                                )}
+                            </motion.div>
                         )}
                     </AnimatePresence>
                 </div>

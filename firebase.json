@@ -15,7 +15,7 @@
   ],
   "hosting": [
     {
-      "target": "user",
+      "target": "users",
       "public": "stayzen-users/dist",
       "ignore": [
         "firebase.json",
@@ -31,6 +31,21 @@
     },
     {
       "target": "vendor",
+      "public": "stayzen-custmer/dist",
+      "ignore": [
+        "firebase.json",
+        "**/.*",
+        "**/node_modules/**"
+      ],
+      "rewrites": [
+        {
+          "source": "**",
+          "destination": "/index.html"
+        }
+      ]
+    },
+    {
+      "target": "vendor_alt",
       "public": "stayzen-custmer/dist",
       "ignore": [
         "firebase.json",

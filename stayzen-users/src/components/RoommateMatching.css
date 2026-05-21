@@ -900,3 +900,31 @@
         padding: 20px 16px;
     }
 }
+/* EXTRA PREMIUM POLISH FOR USER APP */
+.rm-search-bar {
+    transition: all 0.3s ease;
+    border: 1px solid rgba(69, 161, 148, 0.1);
+}
+
+.rm-search-bar:focus-within {
+    border-color: #45A194;
+    box-shadow: 0 8px 25px rgba(69, 161, 148, 0.08);
+    transform: translateY(-2px);
+}
+
+@media (max-width: 480px) {
+    .rm-container { padding: 12px; }
+    .rm-header { padding: 20px 16px; }
+    .rm-header-content h1 { font-size: 1.25rem; }
+    .rm-tabs button { padding: 8px 10px; font-size: 0.7rem; }
+    .rm-grid { gap: 12px; }
+    
+    /* Make cards even more compact but readable on tiny screens */
+    .PropertyCard-card {
+        border-radius: 12px !important;
+    }
+    .PropertyCard-info {
+        padding: 12px !important;
+    }
+}
+

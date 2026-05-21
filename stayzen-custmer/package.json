@@ -10,6 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@react-google-maps/api": "^2.20.8",
     "firebase": "^12.7.0",
     "framer-motion": "^12.29.2",
     "i": "^0.3.7",

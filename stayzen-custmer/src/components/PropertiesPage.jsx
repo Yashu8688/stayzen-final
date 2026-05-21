@@ -1,18 +1,7 @@
 
 
 import React from 'react';
-import { MapContainer, TileLayer, Marker, useMapEvents, useMap } from 'react-leaflet';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
 import { IoSearchOutline, IoOptionsOutline, IoTrashOutline, IoCloseOutline, IoLocationOutline, IoLocateOutline, IoCheckmarkCircleOutline, IoMapOutline, IoRocketOutline, IoInformationCircleOutline, IoListOutline, IoShieldCheckmarkOutline, IoImageOutline, IoArrowUpOutline, IoTimeOutline, IoPeopleOutline, IoAddOutline, IoCreateOutline, IoCalendarOutline, IoCashOutline, IoDownloadOutline, IoEyeOutline, IoCloudUploadOutline } from 'react-icons/io5';
-
-// Fix for Leaflet default icon issues in React
-delete L.Icon.Default.prototype._getIconUrl;
-L.Icon.Default.mergeOptions({
-    iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
-    iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
-    shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
-});
 import './properties.css';
 import PropertyRegistrationModal from './PropertyRegistrationModal';
 
@@ -862,44 +851,47 @@ export default function PropertiesPage({ userId, setActiveTab }) {
 
     return (
         <div className="pp-container">
-            {/* New Unified Header Card */}
-            <div className="pp-header">
-                <div className="pp-header-title">
-                    <h2>Properties</h2>
-                    <p>Manage and track your listed properties</p>
-                </div>
-                <button
-                    className="pp-register-btn"
-                    onClick={() => setIsRegisterModalOpen(true)}
-                >
-                    <IoAddOutline size={20} />
-                    Register Property
-                </button>
-            </div>
-
-            {/* Unified Action Bar (Search + Tabs) */}
-            <div className="pp-action-bar">
-                <div className="pp-search-wrapper">
-                    <IoSearchOutline className="pp-search-icon" size={20} />
-                    <input
-                        type="text"
-                        placeholder="Search properties..."
-                        className="pp-search-input"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                    />
+            {/* Sticky Header Section */}
+            <div className="pp-sticky-top">
+                {/* New Unified Header Card */}
+                <div className="pp-header">
+                    <div className="pp-header-title">
+                        <h2>Properties</h2>
+                        <p>Manage and track your listed properties</p>
+                    </div>
+                    <button
+                        className="pp-register-btn"
+                        onClick={() => setIsRegisterModalOpen(true)}
+                    >
+                        <IoAddOutline size={20} />
+                        Register Property
+                    </button>
                 </div>
 
-                <div className="pp-tabs">
-                    {tabs.map(tab => (
-                        <button
-                            key={tab}
-                            className={`pp-tab-btn ${activeFilter === tab ? 'active' : ''}`}
-                            onClick={() => setActiveFilter(tab)}
-                        >
-                            {tab}
-                        </button>
-                    ))}
+                {/* Unified Action Bar (Search + Tabs) */}
+                <div className="pp-action-bar">
+                    <div className="pp-search-wrapper">
+                        <IoSearchOutline className="pp-search-icon" size={20} />
+                        <input
+                            type="text"
+                            placeholder="Search properties..."
+                            className="pp-search-input"
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                        />
+                    </div>
+
+                    <div className="pp-tabs">
+                        {tabs.map(tab => (
+                            <button
+                                key={tab}
+                                className={`pp-tab-btn ${activeFilter === tab ? 'active' : ''}`}
+                                onClick={() => setActiveFilter(tab)}
+                            >
+                                {tab}
+                            </button>
+                        ))}
+                    </div>
                 </div>
             </div>
 
@@ -937,22 +929,30 @@ export default function PropertiesPage({ userId, setActiveTab }) {
                                 </div>
 
                                 <div className="pp-info-right">
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                        <span className={`pp-status-pill ${property.status && property.status.toLowerCase()}`}>
-                                            {property.status}
-                                        </span>
-                                        {property.editStatus === 'Pending Approval' && (
-                                            <span className="pp-status-pill processing" style={{ background: '#fef3c7', color: '#92400e', border: '1px solid #fde68a', fontWeight: '700' }}>
-                                                EDIT PENDING
+                                    <div className="pp-status-group">
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                            <span className={`pp-status-pill ${property.status && property.status.toLowerCase()}`}>
+                                                {property.status}
                                             </span>
-                                        )}
+                                            {property.editStatus === 'Pending Approval' && (
+                                                <span className="pp-status-pill processing" style={{ background: '#fef3c7', color: '#92400e', border: '1px solid #fde68a', fontWeight: '700' }}>
+                                                    EDIT PENDING
+                                                </span>
+                                            )}
+                                        </div>
+                                        <button
+                                            className="pp-delete-btn"
+                                            onClick={() => handleDeleteProperty(property.id, property.name)}
+                                            title="Delete Property"
+                                        >
+                                            <IoTrashOutline size={18} />
+                                        </button>
                                     </div>
 
                                     <div className="pp-card-actions">
                                         <button
                                             className="pp-btn-outline"
                                             onClick={() => handleViewClick(property)}
-                                            style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
                                         >
                                             <IoEyeOutline size={18} />
                                             View
@@ -960,7 +960,6 @@ export default function PropertiesPage({ userId, setActiveTab }) {
                                         <button
                                             className="pp-btn-outline"
                                             onClick={() => handleEditClick(property)}
-                                            style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
                                         >
                                             <IoCreateOutline size={18} />
                                             Edit
@@ -975,19 +974,13 @@ export default function PropertiesPage({ userId, setActiveTab }) {
                                                     handlePublishClick(property);
                                                 }
                                             }}
-                                            style={{
-                                                ...(property.editStatus === 'Pending Approval' || bankStatus === 'Pending' || (property.status !== 'Approved' && bankStatus !== 'Not Submitted')) ? { opacity: 0.5, cursor: 'not-allowed' } : { cursor: 'pointer' },
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                gap: '8px'
-                                            }}
                                         >
                                             {property.editStatus === 'Pending Approval' ? 'Edit Pending' : 
                                              (bankStatus === 'Pending' ? 'Verifying Bank' : 
                                               (bankStatus === 'Not Submitted' ? (
                                                   <>
                                                       <IoCashOutline size={18} />
-                                                      Bank Details Required
+                                                      Bank Required
                                                   </>
                                               ) :
                                                (property.status === 'Processing' ? 'Under Review' : 
@@ -998,12 +991,11 @@ export default function PropertiesPage({ userId, setActiveTab }) {
                                                )))}
                                         </button>
                                         <button
-                                            className="pp-btn-outline"
+                                            className="pp-btn-outline pp-btn-residents"
                                             onClick={() => {
                                                 setSelectedPropertyForList(property);
                                                 setIsStayingListModalOpen(true);
                                             }}
-                                            style={{ display: 'flex', alignItems: 'center', gap: '8px', borderStyle: 'dashed' }}
                                         >
                                             <IoPeopleOutline size={18} />
                                             Residents
@@ -1011,13 +1003,6 @@ export default function PropertiesPage({ userId, setActiveTab }) {
                                     </div>
                                 </div>
                             </div>
-                            <button
-                                className="pp-delete-btn"
-                                onClick={() => handleDeleteProperty(property.id, property.name)}
-                                title="Delete Property"
-                            >
-                                <IoTrashOutline size={18} />
-                            </button>
                         </div>
                     ))
                 ) : (

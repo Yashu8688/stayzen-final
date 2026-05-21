@@ -97,90 +97,90 @@ const SiteSettings = () => {
     };
 
     if (loading) return (
-        <div className="site-settings-loading">
-            <Loader2 size={32} className="spin" />
+        <div className="SiteSettings-site-settings-loading">
+            <Loader2 size={32} className="SiteSettings-spin" />
             <p>Loading settings...</p>
         </div>
     );
 
     return (
-        <div className="site-settings-container">
+        <div className="SiteSettings-site-settings-container">
             {/* Header */}
-            <div className="site-settings-header">
-                <div className="ss-header-left">
-                    <div className="ss-header-icon"><Globe size={22} /></div>
+            <div className="SiteSettings-site-settings-header">
+                <div className="SiteSettings-ss-header-left">
+                    <div className="SiteSettings-ss-header-icon"><Globe size={22} /></div>
                     <div>
                         <h1>Users Site Settings</h1>
                         <p>Manage footer & About Us content for the live users website.</p>
                     </div>
                 </div>
                 <button
-                    className={`ss-save-btn ${saving ? 'saving' : ''} ${saved ? 'saved' : ''}`}
+                    className={`SiteSettings-ss-save-btn ${saving ? 'SiteSettings-saving' : ''} ${saved ? 'SiteSettings-saved' : ''}`}
                     onClick={handleSave}
                     disabled={saving}
                 >
-                    {saving ? <><Loader2 size={16} className="spin" /> Saving...</>
+                    {saving ? <><Loader2 size={16} className="SiteSettings-spin" /> Saving...</>
                         : saved ? <><CheckCircle size={16} /> Saved!</>
                         : <><Save size={16} /> Save All Changes</>}
                 </button>
             </div>
 
             {/* Tabs */}
-            <div className="ss-tabs">
-                <button className={`ss-tab ${activeTab === 'footer' ? 'active' : ''}`} onClick={() => setActiveTab('footer')}>
+            <div className="SiteSettings-ss-tabs">
+                <button className={`SiteSettings-ss-tab ${activeTab === 'footer' ? 'SiteSettings-active' : ''}`} onClick={() => setActiveTab('footer')}>
                     <FileText size={16} /> Footer Settings
                 </button>
-                <button className={`ss-tab ${activeTab === 'about' ? 'active' : ''}`} onClick={() => setActiveTab('about')}>
+                <button className={`SiteSettings-ss-tab ${activeTab === 'about' ? 'SiteSettings-active' : ''}`} onClick={() => setActiveTab('about')}>
                     <Info size={16} /> About Us Page
                 </button>
             </div>
 
             {/* ── FOOTER TAB ── */}
             {activeTab === 'footer' && (
-                <div className="site-settings-grid">
-                    <div className="ss-card full-width">
-                        <div className="ss-card-header"><FileText size={18} /><h2>Brand Description</h2></div>
-                        <div className="ss-field">
+                <div className="SiteSettings-site-settings-grid">
+                    <div className="SiteSettings-ss-card SiteSettings-full-width">
+                        <div className="SiteSettings-ss-card-header"><FileText size={18} /><h2>Brand Description</h2></div>
+                        <div className="SiteSettings-ss-field">
                             <label>Footer Description Text</label>
                             <textarea name="description" value={footerData.description} onChange={handleFooterChange} rows={3} placeholder="Enter footer description..." />
                         </div>
-                        <div className="ss-field">
+                        <div className="SiteSettings-ss-field">
                             <label>Copyright Text</label>
                             <input type="text" name="copyrightText" value={footerData.copyrightText} onChange={handleFooterChange} placeholder="StayZen. All rights reserved." />
                         </div>
                     </div>
 
-                    <div className="ss-card">
-                        <div className="ss-card-header"><Mail size={18} /><h2>Contact Information</h2></div>
-                        <div className="ss-field">
+                    <div className="SiteSettings-ss-card">
+                        <div className="SiteSettings-ss-card-header"><Mail size={18} /><h2>Contact Information</h2></div>
+                        <div className="SiteSettings-ss-field">
                             <label><Mail size={14} /> Email</label>
                             <input type="email" name="email" value={footerData.email} onChange={handleFooterChange} placeholder="support@stayzen.in" />
                         </div>
-                        <div className="ss-field">
+                        <div className="SiteSettings-ss-field">
                             <label><Phone size={14} /> Phone</label>
                             <input type="text" name="phone" value={footerData.phone} onChange={handleFooterChange} placeholder="+91 XXXXX XXXXX" />
                         </div>
-                        <div className="ss-field">
+                        <div className="SiteSettings-ss-field">
                             <label><MapPin size={14} /> Address</label>
                             <input type="text" name="address" value={footerData.address} onChange={handleFooterChange} placeholder="City, State, India" />
                         </div>
                     </div>
 
-                    <div className="ss-card">
-                        <div className="ss-card-header"><Globe size={18} /><h2>Social Media Links</h2></div>
-                        <div className="ss-field">
+                    <div className="SiteSettings-ss-card">
+                        <div className="SiteSettings-ss-card-header"><Globe size={18} /><h2>Social Media Links</h2></div>
+                        <div className="SiteSettings-ss-field">
                             <label><Facebook size={14} /> Facebook URL</label>
                             <input type="url" name="facebook" value={footerData.facebook} onChange={handleFooterChange} placeholder="https://facebook.com/stayzen" />
                         </div>
-                        <div className="ss-field">
+                        <div className="SiteSettings-ss-field">
                             <label><Twitter size={14} /> Twitter / X URL</label>
                             <input type="url" name="twitter" value={footerData.twitter} onChange={handleFooterChange} placeholder="https://twitter.com/stayzen" />
                         </div>
-                        <div className="ss-field">
+                        <div className="SiteSettings-ss-field">
                             <label><Instagram size={14} /> Instagram URL</label>
                             <input type="url" name="instagram" value={footerData.instagram} onChange={handleFooterChange} placeholder="https://instagram.com/stayzen" />
                         </div>
-                        <div className="ss-field">
+                        <div className="SiteSettings-ss-field">
                             <label><Linkedin size={14} /> LinkedIn URL</label>
                             <input type="url" name="linkedin" value={footerData.linkedin} onChange={handleFooterChange} placeholder="https://linkedin.com/company/stayzen" />
                         </div>
@@ -190,40 +190,40 @@ const SiteSettings = () => {
 
             {/* ── ABOUT US TAB ── */}
             {activeTab === 'about' && (
-                <div className="site-settings-grid">
+                <div className="SiteSettings-site-settings-grid">
                     {/* Hero Section */}
-                    <div className="ss-card full-width">
-                        <div className="ss-card-header"><Info size={18} /><h2>Hero Section</h2></div>
-                        <div className="ss-field">
+                    <div className="SiteSettings-ss-card SiteSettings-full-width">
+                        <div className="SiteSettings-ss-card-header"><Info size={18} /><h2>Hero Section</h2></div>
+                        <div className="SiteSettings-ss-field">
                             <label>Page Title (H1)</label>
                             <input type="text" name="heroTitle" value={aboutData.heroTitle} onChange={handleAboutChange} placeholder="Redefining Modern Living Space" />
                         </div>
-                        <div className="ss-field">
+                        <div className="SiteSettings-ss-field">
                             <label>Hero Description</label>
                             <textarea name="heroDescription" value={aboutData.heroDescription} onChange={handleAboutChange} rows={3} placeholder="Brief intro about StayZen..." />
                         </div>
                     </div>
 
                     {/* Mission */}
-                    <div className="ss-card full-width">
-                        <div className="ss-card-header"><Target size={18} /><h2>Our Mission</h2></div>
-                        <div className="ss-field">
+                    <div className="SiteSettings-ss-card SiteSettings-full-width">
+                        <div className="SiteSettings-ss-card-header"><Target size={18} /><h2>Our Mission</h2></div>
+                        <div className="SiteSettings-ss-field">
                             <label>Mission Statement</label>
                             <textarea name="missionText" value={aboutData.missionText} onChange={handleAboutChange} rows={4} placeholder="Our mission is to..." />
                         </div>
                     </div>
 
                     {/* Stats */}
-                    <div className="ss-card full-width">
-                        <div className="ss-card-header"><Award size={18} /><h2>Stats / Numbers</h2></div>
-                        <div className="ss-stats-grid">
-                            {[1,2,3,4].map(i => (
-                                <div key={i} className="ss-stat-group">
-                                    <div className="ss-field">
+                    <div className="SiteSettings-ss-card SiteSettings-full-width">
+                        <div className="SiteSettings-ss-card-header"><Award size={18} /><h2>Stats / Numbers</h2></div>
+                        <div className="SiteSettings-ss-stats-grid">
+                            {[1, 2, 3, 4].map(i => (
+                                <div key={i} className="SiteSettings-ss-stat-group">
+                                    <div className="SiteSettings-ss-field">
                                         <label>Stat {i} — Value</label>
                                         <input type="text" name={`stat${i}Value`} value={aboutData[`stat${i}Value`]} onChange={handleAboutChange} placeholder="12K+" />
                                     </div>
-                                    <div className="ss-field">
+                                    <div className="SiteSettings-ss-field">
                                         <label>Stat {i} — Label</label>
                                         <input type="text" name={`stat${i}Label`} value={aboutData[`stat${i}Label`]} onChange={handleAboutChange} placeholder="Verified Listings" />
                                     </div>
@@ -233,16 +233,16 @@ const SiteSettings = () => {
                     </div>
 
                     {/* Values */}
-                    <div className="ss-card full-width">
-                        <div className="ss-card-header"><Users size={18} /><h2>Core Values (3 Cards)</h2></div>
-                        <div className="ss-values-grid">
-                            {[1,2,3].map(i => (
-                                <div key={i} className="ss-value-group">
-                                    <div className="ss-field">
+                    <div className="SiteSettings-ss-card SiteSettings-full-width">
+                        <div className="SiteSettings-ss-card-header"><Users size={18} /><h2>Core Values (3 Cards)</h2></div>
+                        <div className="SiteSettings-ss-values-grid">
+                            {[1, 2, 3].map(i => (
+                                <div key={i} className="SiteSettings-ss-value-group">
+                                    <div className="SiteSettings-ss-field">
                                         <label>Value {i} — Title</label>
                                         <input type="text" name={`value${i}Title`} value={aboutData[`value${i}Title`]} onChange={handleAboutChange} placeholder="Trust & Safety" />
                                     </div>
-                                    <div className="ss-field">
+                                    <div className="SiteSettings-ss-field">
                                         <label>Value {i} — Description</label>
                                         <textarea name={`value${i}Desc`} value={aboutData[`value${i}Desc`]} onChange={handleAboutChange} rows={2} placeholder="Description..." />
                                     </div>
@@ -254,7 +254,7 @@ const SiteSettings = () => {
             )}
 
             {/* Note */}
-            <div className="ss-note">
+            <div className="SiteSettings-ss-note">
                 <CheckCircle size={16} />
                 <p>Changes are saved to Firestore and reflect on the live users website automatically.</p>
             </div>
